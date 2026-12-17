@@ -67,7 +67,9 @@ void I_StartupJoysticks();
 void I_InitGraphics ()
 {
 #ifdef __APPLE__
-	SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, "0");
+	// Native fullscreen: SDL's own fullscreen window kept the menu bar and a
+	// title-bar strip above the game on current macOS.
+	SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, "1");
 #endif // __APPLE__
 	SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0");
 
