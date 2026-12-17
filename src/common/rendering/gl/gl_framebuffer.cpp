@@ -993,6 +993,12 @@ void OpenGLFrameBuffer::InitializeState()
 	if (gl_texture_thread) {
 		int numThreads = 1;
 		bool canUpload = gl_texture_thread_upload;
+#ifdef __APPLE__
+		// SDL creates GL contexts on the main thread (dispatch_sync), which
+		// is busy-waiting below for this thread's startup: a deadlock. Load
+		// textures in the background, upload them on the main thread.
+		canUpload = false;
+#endif
 
 		if (canUpload)
 			numThreads = gl_max_transfer_threads;

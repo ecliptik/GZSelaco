@@ -104,7 +104,13 @@ bool IsOpenALPresent()
 	if (!done)
 	{
 		done = true;
+#ifdef __APPLE__
+		// The app bundle's own OpenAL Soft first: Homebrew's is keg-only, so a
+		// bare name never finds it, and Apple's framework lacks what we need.
+		cached_result = OpenALModule.Load({"@executable_path/../Frameworks/libopenal.1.dylib", OPENALLIB1, OPENALLIB2});
+#else
 		cached_result = OpenALModule.Load({OPENALLIB1, OPENALLIB2});
+#endif
 	}
 	return cached_result;
 #endif

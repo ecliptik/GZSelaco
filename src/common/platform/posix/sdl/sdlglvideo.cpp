@@ -443,7 +443,8 @@ DFrameBuffer *SDLVideo::CreateFrameBuffer ()
 
 	if (fb == nullptr)
 	{
-#ifdef HAVE_GLES2
+#if defined(HAVE_GLES2) && !defined(__APPLE__)
+		// macOS has no OpenGL ES: a failed Vulkan falls back to desktop OpenGL.
 		if (V_GetBackend() != 0)
 			fb = new OpenGLESRenderer::OpenGLFrameBuffer(0, vid_fullscreen);
 		else
