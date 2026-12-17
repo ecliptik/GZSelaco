@@ -639,4 +639,15 @@ bool StatDatabase::readRPC(void* data, size_t size) {
     return ret == (ssize_t)size;
 }
 
-#endif 
+#endif
+
+#if !defined(WIN32) && !defined(__linux__)
+// Other platforms (macOS): no stats helper to talk to, so never connected.
+void StatDatabase::init() {}
+bool StatDatabase::isConnected() { return false; }
+bool StatDatabase::checkConnection() { return false; }
+bool StatDatabase::connectRPC() { return false; }
+void StatDatabase::disconnectRPC() {}
+bool StatDatabase::writeRPC(const void*, size_t) { return false; }
+bool StatDatabase::readRPC(void*, size_t) { return false; }
+#endif
