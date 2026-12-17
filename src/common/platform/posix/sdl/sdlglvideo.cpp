@@ -175,11 +175,20 @@ namespace Priv
 
 		SDL_GL_SetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, 1);
 
-		const uint32_t windowFlags = (win_maximized ? SDL_WINDOW_MAXIMIZED : 0) | SDL_WINDOW_RESIZABLE | extraFlags;
+		uint32_t windowFlags = (win_maximized ? SDL_WINDOW_MAXIMIZED : 0) | SDL_WINDOW_RESIZABLE | extraFlags;
+#ifdef __APPLE__
+		// Draw at the Retina panel's real pixels, not points scaled up 2x.
+		windowFlags |= SDL_WINDOW_ALLOW_HIGHDPI;
+#endif
 		Priv::window = SDL_CreateWindow(caption.GetChars(), xWindowPos, yWindowPos, win_w, win_h, windowFlags);
 
 		if (Priv::window != nullptr)
 		{
+			int pointsW = 0, pointsH = 0, pixelsW = 0, pixelsH = 0;
+			SDL_GetWindowSize(Priv::window, &pointsW, &pointsH);
+			SDL_GL_GetDrawableSize(Priv::window, &pixelsW, &pixelsH);
+			Printf("Window: %dx%d points, %dx%d pixels\n", pointsW, pointsH, pixelsW, pixelsH);
+
 			// Enforce minimum size limit
 			SDL_SetWindowMinimumSize(Priv::window, VID_MIN_WIDTH, VID_MIN_HEIGHT);
 			// Tell SDL to start sending text input on Wayland.

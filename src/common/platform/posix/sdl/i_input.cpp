@@ -51,6 +51,23 @@
 
 
 static void I_CheckGUICapture ();
+
+// On a Retina display (SDL_WINDOW_ALLOW_HIGHDPI) SDL reports the mouse in
+// points while the screen and its letterbox are in pixels: convert first.
+static void MousePointsToPixels(Uint32 windowID, int16_t &x, int16_t &y)
+{
+	SDL_Window *window = SDL_GetWindowFromID(windowID);
+	if (window == nullptr) return;
+	int w = 0, h = 0, pw = 0, ph = 0;
+	SDL_GetWindowSize(window, &w, &h);
+	SDL_GL_GetDrawableSize(window, &pw, &ph);
+	if (w > 0 && h > 0 && pw > 0 && ph > 0)
+	{
+		x = int16_t(x * pw / w);
+		y = int16_t(y * ph / h);
+	}
+}
+
 static void I_CheckNativeMouse ();
 
 bool GUICapture;
@@ -320,6 +337,7 @@ void MessagePump (const SDL_Event &sev)
 			event.data1 = x;
 			event.data2 = y;
 
+			MousePointsToPixels(sev.button.windowID, event.data1, event.data2);
 			screen->ScaleCoordsFromWindow(event.data1, event.data2);
 
 			if (sev.type == SDL_MOUSEBUTTONDOWN)
@@ -362,6 +380,7 @@ void MessagePump (const SDL_Event &sev)
 			event.data1 = sev.motion.x;
 			event.data2 = sev.motion.y;
 
+			MousePointsToPixels(sev.motion.windowID, event.data1, event.data2);
 			screen->ScaleCoordsFromWindow(event.data1, event.data2);
 
 			event.type = EV_GUI_Event;
