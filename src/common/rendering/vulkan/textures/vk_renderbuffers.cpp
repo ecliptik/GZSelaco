@@ -141,9 +141,24 @@ void VkRenderBuffers::CreatePipeline(int width, int height)
 			.DebugName("VkRenderBuffers.PipelineView")
 			.Create(fb->device.get());
 
-		barrier.AddImage(&PipelineImage[i], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, true);
+		barrier.AddImage(&PipelineImage[i], VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, true);
 	}
-	barrier.Execute(fb->GetCommands()->GetDrawCommands());
+	auto cmds = fb->GetCommands()->GetDrawCommands();
+	barrier.Execute(cmds);
+
+	// Clear the pipeline images: their contents start out undefined, and the
+	// start screen draws 2D straight into one before any scene is copied in.
+	// Metal (MoltenVK) doesn't zero new memory, and NaNs left in these float
+	// images survive even opaque blending (NaN * 0), showing as magenta.
+	VkClearColorValue black = {};
+	VkImageSubresourceRange range = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+	VkImageTransition toAttachment;
+	for (int i = 0; i < NumPipelineImages; i++)
+	{
+		cmds->clearColorImage(PipelineImage[i].Image->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &range);
+		toAttachment.AddImage(&PipelineImage[i], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, false);
+	}
+	toAttachment.Execute(cmds);
 }
 
 void VkRenderBuffers::CreateScene(int width, int height, VkSampleCountFlagBits samples)

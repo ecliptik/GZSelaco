@@ -425,6 +425,7 @@ DFrameBuffer *SDLVideo::CreateFrameBuffer ()
 
 			VulkanInstanceBuilder builder;
 			builder.DebugLayer(vk_debug);
+			builder.OptionalExtension(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME); // HDR swapchain color spaces
 			for (unsigned int i = 0; i < count; i++)
 				builder.RequireExtension(names[i]);
 			auto instance = builder.Create();
