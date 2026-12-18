@@ -4,6 +4,7 @@
 #include "zvulkan/vulkanobjects.h"
 #include <array>
 #include <map>
+#include <vector>
 
 class VulkanRenderDevice;
 enum class PPFilterMode;
@@ -24,7 +25,11 @@ public:
 	int PresentImageIndex = -1;
 
 	std::unique_ptr<VulkanSemaphore> SwapChainImageAvailableSemaphore;
-	std::unique_ptr<VulkanSemaphore> RenderFinishedSemaphore;
+	// One per swapchain image: presenting image N may still hold its semaphore
+	// when the next frame's submit signals, so a single shared one is reused too
+	// early (VUID-vkQueueSubmit-pSignalSemaphores-00067).
+	std::vector<std::unique_ptr<VulkanSemaphore>> RenderFinishedSemaphores;
+	VulkanSemaphore* GetRenderFinishedSemaphore() { return RenderFinishedSemaphores[PresentImageIndex].get(); }
 
 private:
 	VulkanRenderDevice* fb = nullptr;
