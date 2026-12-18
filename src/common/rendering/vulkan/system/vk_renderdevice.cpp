@@ -1006,11 +1006,15 @@ void VulkanRenderDevice::InitializeState()
 	mRenderPassManager.reset(new VkRenderPassManager(this));
 	mRaytrace.reset(new VkRaytrace(this));
 
-	mVertexData = new FFlatVertexBuffer(GetWidth(), GetHeight());
+	// One copy of each buffer the CPU writes every frame per frame in flight. Unlike
+	// OpenGL, Vulkan moves to the next copy once per frame, by frame slot (SelectFrameBuffers).
+	mPipelineNbr = mMaxFramesInFlight;
+	mVertexData = new FFlatVertexBuffer(GetWidth(), GetHeight(), mMaxFramesInFlight);
 	mSkyData = new FSkyVertexBuffer;
-	mViewpoints = new HWViewpointBuffer;
-	mLights = new FLightBuffer();
-	mBones = new BoneBuffer();
+	mViewpoints = new HWViewpointBuffer(mMaxFramesInFlight, true);
+	mLights = new FLightBuffer(mMaxFramesInFlight, true);
+	mBones = new BoneBuffer(mMaxFramesInFlight, true);
+	SetFrameBuffers(mSelectedFrameSlot);
 
 	mShaderManager.reset(new VkShaderManager(this));
 	mDescriptorSetManager->Init();
@@ -1658,8 +1662,24 @@ void VulkanRenderDevice::SelectFrameBuffers()
 		return;
 	mSelectedFrameSlot = slot;
 
-	mBufferManager->SelectFrameSlot(slot);
+	SetFrameBuffers(slot);
 	mRenderState->ResetStreamWriters();
+	mRenderState->SetVertexBuffer(mVertexData);
+}
+
+void VulkanRenderDevice::SetFrameBuffers(int slot)
+{
+	mBufferManager->SelectFrameSlot(slot);
+	mVertexData->SelectPipelineBuffer(slot);
+	mViewpoints->SelectPipelineBuffer(slot);
+	mLights->SelectPipelineBuffer(slot);
+	mBones->SelectPipelineBuffer(slot);
+
+	// The buffer manager keeps one buffer per binding for the descriptor sets; with more than
+	// one copy it would otherwise keep the last one created.
+	mBufferManager->ViewpointUBO = static_cast<VkHardwareDataBuffer*>(mViewpoints->GetBuffer());
+	mBufferManager->LightBufferSSO = static_cast<VkHardwareDataBuffer*>(mLights->GetBuffer());
+	mBufferManager->BoneBufferSSO = static_cast<VkHardwareDataBuffer*>(mBones->GetBuffer());
 }
 
 void VulkanRenderDevice::InitLightmap(IVector2 LMTextureSize, int LMTextureCount, TArray<uint8_t>& LMTextureData, bool LMCompressed)

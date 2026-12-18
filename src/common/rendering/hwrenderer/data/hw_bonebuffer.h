@@ -14,6 +14,7 @@ class BoneBuffer
 	IDataBuffer* mBufferPipeline[HW_MAX_PIPELINE_BUFFERS];
 	int mPipelineNbr;
 	int mPipelinePos = 0;
+	bool mExplicitSelect;
 
 	bool mBufferType;
     std::atomic<unsigned int> mIndex;
@@ -24,8 +25,11 @@ class BoneBuffer
     unsigned int mMaxUploadSize;
 
 public:
-	BoneBuffer(int pipelineNbr = 1);
+	// With explicitSelect, Clear() does not move to the next pipeline buffer: the backend
+	// picks it once per frame with SelectPipelineBuffer() (Vulkan, by frame slot).
+	BoneBuffer(int pipelineNbr = 1, bool explicitSelect = false);
 	~BoneBuffer();
+	void SelectPipelineBuffer(int pos) { mPipelinePos = pos % mPipelineNbr; mBuffer = mBufferPipeline[mPipelinePos]; }
 
 	void Clear();
 	int UploadBones(const TArray<VSMatrix> &bones);

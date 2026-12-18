@@ -33,8 +33,8 @@
 
 static const int INITIAL_BUFFER_SIZE = 100;	// 100 viewpoints per frame should nearly always be enough
 
-HWViewpointBuffer::HWViewpointBuffer(int pipelineNbr):
-	mPipelineNbr(pipelineNbr)
+HWViewpointBuffer::HWViewpointBuffer(int pipelineNbr, bool explicitSelect):
+	mPipelineNbr(pipelineNbr), mExplicitSelect(explicitSelect)
 {
 	mBufferSize = INITIAL_BUFFER_SIZE;
 	mBlockAlign = ((sizeof(HWViewpointUniforms) / screen->uniformblockalignment) + 1) * screen->uniformblockalignment;
@@ -128,10 +128,24 @@ void HWViewpointBuffer::Clear()
 	{
 		mLastMappedIndex = UINT_MAX;
 
-		mPipelinePos++;
-		mPipelinePos %= mPipelineNbr;
+		if (!mExplicitSelect)
+		{
+			mPipelinePos++;
+			mPipelinePos %= mPipelineNbr;
+		}
 	}
 
+	mBuffer = mBufferPipeline[mPipelinePos];
+}
+
+void HWViewpointBuffer::SelectPipelineBuffer(int pos)
+{
+	pos %= mPipelineNbr;
+	if (pos != mPipelinePos)
+	{
+		mPipelinePos = pos;
+		mLastMappedIndex = UINT_MAX;
+	}
 	mBuffer = mBufferPipeline[mPipelinePos];
 }
 

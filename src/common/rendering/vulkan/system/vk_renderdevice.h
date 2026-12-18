@@ -326,6 +326,7 @@ private:
 
 	// Points the buffers the CPU writes each frame at the current frame slot's copies.
 	void SelectFrameBuffers();
+	void SetFrameBuffers(int slot);
 	int mSelectedFrameSlot = 0;
 };
 

@@ -127,6 +127,13 @@ public:
 		mVertexBuffer = mVertexBufferPipeline[mPipelinePos];
 	}
 
+	// For backends that pick the buffer once per frame themselves (Vulkan, by frame slot).
+	void SelectPipelineBuffer(int pos)
+	{
+		mPipelinePos = pos % mPipelineNbr;
+		mVertexBuffer = mVertexBufferPipeline[mPipelinePos];
+	}
+
 	void Map()
 	{
 		mMapStart = mCurIndex;

@@ -26,7 +26,7 @@
 
 static const int BONE_SIZE = (16*sizeof(float));
 
-BoneBuffer::BoneBuffer(int pipelineNbr) : mPipelineNbr(pipelineNbr)
+BoneBuffer::BoneBuffer(int pipelineNbr, bool explicitSelect) : mPipelineNbr(pipelineNbr), mExplicitSelect(explicitSelect)
 {
 	int maxNumberOfBones = 80000;
 
@@ -66,8 +66,11 @@ void BoneBuffer::Clear()
 {
 	mIndex = 0;
 
-	mPipelinePos++;
-	mPipelinePos %= mPipelineNbr;
+	if (!mExplicitSelect)
+	{
+		mPipelinePos++;
+		mPipelinePos %= mPipelineNbr;
+	}
 
 	mBuffer = mBufferPipeline[mPipelinePos];
 }
