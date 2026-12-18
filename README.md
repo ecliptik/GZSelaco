@@ -13,6 +13,7 @@ This is an unofficial native macOS arm64 port of [GZSelaco](https://github.com/T
 - Vulkan through MoltenVK, including HDR output (the "Enable HDR (Experimental)" video setting). Without this the engine fell back to OpenGL 4.1, which has no HDR.
 - Fixes the magenta start screen. Metal doesn't clear new render targets, and leftover NaNs showed through.
 - Fixes a Vulkan swapchain semaphore reuse that the validation layers flagged.
+- Makes OpenGL usable. Apple's OpenGL stops at 4.1 and can't read BC7 textures, the format of most of Selaco's art, so the menu, sprites and many walls drew black. They are now decoded on the CPU in the texture-loading thread. Vulkan is still the faster renderer on a Mac.
 - Lets the GPU finish a frame while the game logic runs, instead of waiting for it after every frame. That gave about 20% more fps on an M1 Max (`vk_deferframewait`, on by default on macOS).
 - Bundles OpenAL Soft, libsndfile, mpg123 and the Vulkan loader into the app after each build, so sound, music and Vulkan work from a clean build.
 
@@ -47,11 +48,12 @@ Then run it with the game data:
 gzselaco/build/Selaco.app/Contents/MacOS/Selaco -iwad /path/to/Selaco/Selaco.ipk3
 ```
 
-The app links Homebrew's libraries in place, so it runs on the Mac that built it. It isn't packaged for handing to others.
+The app links Homebrew's libraries in place, so it runs on the Mac that built it. It isn't packaged for handing to others. The build copies the license texts into `Selaco.app/Contents/Resources/licenses`.
 
 ## Credits and license
 
 - Thanks to [CrowEater](https://github.com/CrowEater/GZSelaco) for the earlier unofficial Mac port, distributed by [Mac Source Ports](https://www.macsourceports.com/game/selaco).
+- BC7 decoding for OpenGL uses [bcdec](https://github.com/iOrange/bcdec) by Sergii Kudlai, under the MIT License (see `docs/licenses/bcdec.txt`).
 - GZSelaco is by Altered Orbit Studios, on GZDoom by the ZDoom and GZDoom teams. This port is under the same GNU GPL v3 as the engine (see `LICENSE` and `docs/licenses`).
 
 The original GZDoom README follows.
