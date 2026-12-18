@@ -47,27 +47,69 @@ VkCommandBufferManager::VkCommandBufferManager(VulkanRenderDevice* fb, VkQueue *
 		.DebugName("mCommandPool")
 		.Create(fb->device.get());
 
-	for (auto& semaphore : mSubmitSemaphore)
-		semaphore.reset(new VulkanSemaphore(fb->device.get()));
-
-	for (auto& fence : mSubmitFence)
-		fence.reset(new VulkanFence(fb->device.get()));
-
-	for (int i = 0; i < maxConcurrentSubmitCount; i++)
-		mSubmitWaitFences[i] = mSubmitFence[i]->fence;
-
-	if (!mIsUploadOnly && fb->device->GraphicsTimeQueries)
-	{
-		mTimestampQueryPool = QueryPoolBuilder()
-			.QueryType(VK_QUERY_TYPE_TIMESTAMP, MaxTimestampQueries)
-			.Create(fb->device.get());
-
-		GetDrawCommands()->resetQueryPool(mTimestampQueryPool.get(), 0, MaxTimestampQueries);
-	}
+	CreateSlotObjects(0);
 }
 
 VkCommandBufferManager::~VkCommandBufferManager()
 {
+}
+
+void VkCommandBufferManager::CreateSlotObjects(int index)
+{
+	FrameSlot& slot = mSlots[index];
+	if (slot.SubmitFence[0])
+		return;
+
+	for (auto& semaphore : slot.SubmitSemaphore)
+		semaphore.reset(new VulkanSemaphore(fb->device.get()));
+
+	for (auto& fence : slot.SubmitFence)
+		fence.reset(new VulkanFence(fb->device.get()));
+
+	for (int i = 0; i < maxConcurrentSubmitCount; i++)
+		slot.SubmitWaitFences[i] = slot.SubmitFence[i]->fence;
+
+	if (!mIsUploadOnly && fb->device->GraphicsTimeQueries)
+	{
+		slot.TimestampQueryPool = QueryPoolBuilder()
+			.QueryType(VK_QUERY_TYPE_TIMESTAMP, MaxTimestampQueries)
+			.Create(fb->device.get());
+
+		GetDrawCommands()->resetQueryPool(slot.TimestampQueryPool.get(), 0, MaxTimestampQueries);
+	}
+}
+
+void VkCommandBufferManager::SetFramesInFlight(int count)
+{
+	count = clamp(count, 1, (int)MaxFramesInFlight);
+	if (mIsUploadOnly || count == mFramesInFlight)
+		return;
+
+	WaitForFramesInFlight();
+
+	for (int i = 0; i < count; i++)
+		CreateSlotObjects(i);
+
+	if (count > 1 && !mFrameChainSemaphores[0])
+	{
+		for (auto& semaphore : mFrameChainSemaphores)
+			semaphore.reset(new VulkanSemaphore(fb->device.get()));
+	}
+
+	// The current slot stays: it may hold submits from the gap since the last present.
+	// Dropping to one frame simply keeps using it.
+	mFramesInFlight = count;
+	if (mCurrentSlot >= count && mSlots[mCurrentSlot].NextSubmit == 0)
+		mCurrentSlot = 0;
+}
+
+void VkCommandBufferManager::WaitForFramesInFlight()
+{
+	for (int i = 0; i < MaxFramesInFlight; i++)
+	{
+		if (mSlots[i].PendingWait)
+			WaitForSlot(i, false);
+	}
 }
 
 VulkanCommandBuffer* VkCommandBufferManager::GetTransferCommands()
@@ -102,10 +144,11 @@ std::unique_ptr<VulkanCommandBuffer> VkCommandBufferManager::CreateUnmanagedComm
 
 void VkCommandBufferManager::BeginFrame()
 {
-	if (mNextTimestampQuery > 0)
+	FrameSlot& slot = mSlots[mCurrentSlot];
+	if (slot.NextTimestampQuery > 0)
 	{
-		GetDrawCommands()->resetQueryPool(mTimestampQueryPool.get(), 0, mNextTimestampQuery);
-		mNextTimestampQuery = 0;
+		GetDrawCommands()->resetQueryPool(slot.TimestampQueryPool.get(), 0, slot.NextTimestampQuery);
+		slot.NextTimestampQuery = 0;
 	}
 }
 
@@ -113,12 +156,13 @@ void VkCommandBufferManager::FlushCommands(VulkanCommandBuffer** commands, size_
 {
 	FinishPendingFrame();
 
-	int currentIndex = mNextSubmit % maxConcurrentSubmitCount;
+	FrameSlot& slot = mSlots[mCurrentSlot];
+	int currentIndex = slot.NextSubmit % maxConcurrentSubmitCount;
 
-	if (mNextSubmit >= maxConcurrentSubmitCount)
+	if (slot.NextSubmit >= maxConcurrentSubmitCount)
 	{
-		vkWaitForFences(fb->device->device, 1, &mSubmitFence[currentIndex]->fence, VK_TRUE, std::numeric_limits<uint64_t>::max());
-		vkResetFences(fb->device->device, 1, &mSubmitFence[currentIndex]->fence);
+		vkWaitForFences(fb->device->device, 1, &slot.SubmitFence[currentIndex]->fence, VK_TRUE, std::numeric_limits<uint64_t>::max());
+		vkResetFences(fb->device->device, 1, &slot.SubmitFence[currentIndex]->fence);
 	}
 
 	QueueSubmit submit;
@@ -126,8 +170,15 @@ void VkCommandBufferManager::FlushCommands(VulkanCommandBuffer** commands, size_
 	for (size_t i = 0; i < count; i++)
 		submit.AddCommandBuffer(commands[i]);
 
-	if (mNextSubmit > 0)
-		submit.AddWait(VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, mSubmitSemaphore[(mNextSubmit - 1) % maxConcurrentSubmitCount].get());
+	if (slot.NextSubmit > 0)
+		submit.AddWait(VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, slot.SubmitSemaphore[(slot.NextSubmit - 1) % maxConcurrentSubmitCount].get());
+
+	// Never set with one frame in flight.
+	if (mPendingFrameChain)
+	{
+		submit.AddWait(VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, mPendingFrameChain);
+		mPendingFrameChain = nullptr;
+	}
 
 	if (finish && fb->GetFramebufferManager()->PresentImageIndex != -1)
 	{
@@ -136,10 +187,21 @@ void VkCommandBufferManager::FlushCommands(VulkanCommandBuffer** commands, size_
 	}
 
 	if (!lastsubmit)
-		submit.AddSignal(mSubmitSemaphore[currentIndex].get());
+		submit.AddSignal(slot.SubmitSemaphore[currentIndex].get());
 
-	submit.Execute(fb->device.get(), *queue, mSubmitFence[currentIndex].get());
-	mNextSubmit++;
+	VulkanSemaphore* frameChain = nullptr;
+	if (finish && mFramesInFlight > 1)
+	{
+		frameChain = mFrameChainSemaphores[mNextFrameChainSemaphore].get();
+		mNextFrameChainSemaphore = (mNextFrameChainSemaphore + 1) % 2;
+		submit.AddSignal(frameChain);
+	}
+
+	submit.Execute(fb->device.get(), *queue, slot.SubmitFence[currentIndex].get());
+	slot.NextSubmit++;
+
+	if (frameChain)
+		mPendingFrameChain = frameChain;
 }
 
 void VkCommandBufferManager::FlushCommands(bool finish, bool lastsubmit, bool uploadOnly)
@@ -182,9 +244,24 @@ CVAR(Bool, vk_deferframewait, true, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 CVAR(Bool, vk_deferframewait, false, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 #endif
 
+// How many frames the CPU may get ahead of the GPU. With 2 the CPU records the next frame
+// while the GPU still renders the last one, at the cost of a frame of input latency.
+// 1 waits for each frame before starting the next (see vk_deferframewait for when).
+// The per-frame buffers for 2 are only allocated if it is set when the renderer starts.
+CUSTOM_CVAR(Int, vk_framesinflight, 1, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
+{
+	if (self < 1) self = 1;
+	else if (self > VkCommandBufferManager::MaxFramesInFlight) self = VkCommandBufferManager::MaxFramesInFlight;
+}
+
 void VkCommandBufferManager::WaitForCommands(bool finish, bool uploadOnly)
 {
 	FinishPendingFrame();
+
+	// Callers of WaitForCommands(false) expect the GPU to be idle afterwards, so with more
+	// than one frame in flight the other presented frames must finish too.
+	if (!finish)
+		WaitForFramesInFlight();
 
 	if (finish)
 	{
@@ -207,13 +284,20 @@ void VkCommandBufferManager::WaitForCommands(bool finish, bool uploadOnly)
 		}
 		fb->GetFramebufferManager()->QueuePresent();
 
-		if (vk_deferframewait && !uploadOnly && !mIsUploadOnly)
+		if ((vk_deferframewait || mFramesInFlight > 1) && !uploadOnly && !mIsUploadOnly)
 		{
-			mPendingFrameWait = true;
-			mPendingTransferDeleteList = std::move(TransferDeleteList);
-			mPendingDrawDeleteList = std::move(DrawDeleteList);
+			FrameSlot& slot = mSlots[mCurrentSlot];
+			slot.PendingWait = true;
+			slot.PendingTransferDeleteList = std::move(TransferDeleteList);
+			slot.PendingDrawDeleteList = std::move(DrawDeleteList);
 			TransferDeleteList = std::make_unique<DeleteList>();
 			DrawDeleteList = std::make_unique<DeleteList>();
+
+			// Record the next frame into the other slot. Its wait (for the frame before this
+			// one) is left until its first submit or the start of the next frame.
+			if (mFramesInFlight > 1)
+				mCurrentSlot = (mCurrentSlot + 1) % mFramesInFlight;
+
 			Finish.Unclock();
 			rendered_commandbuffers = current_rendered_commandbuffers;
 			current_rendered_commandbuffers = 0;
@@ -221,7 +305,8 @@ void VkCommandBufferManager::WaitForCommands(bool finish, bool uploadOnly)
 		}
 	}
 
-	int numWaitFences = min(mNextSubmit, (int)maxConcurrentSubmitCount);
+	FrameSlot& slot = mSlots[mCurrentSlot];
+	int numWaitFences = min(slot.NextSubmit, (int)maxConcurrentSubmitCount);
 
 	if (numWaitFences > 0)
 	{
@@ -229,8 +314,8 @@ void VkCommandBufferManager::WaitForCommands(bool finish, bool uploadOnly)
 			GPUWait.Reset();
 			GPUWait.Clock();
 		}
-		auto res = vkWaitForFences(fb->device->device, numWaitFences, mSubmitWaitFences, VK_TRUE, std::numeric_limits<uint64_t>::max());
-		vkResetFences(fb->device->device, numWaitFences, mSubmitWaitFences);
+		auto res = vkWaitForFences(fb->device->device, numWaitFences, slot.SubmitWaitFences, VK_TRUE, std::numeric_limits<uint64_t>::max());
+		vkResetFences(fb->device->device, numWaitFences, slot.SubmitWaitFences);
 
 		if (finish) {
 			GPUWait.Unclock();
@@ -238,7 +323,7 @@ void VkCommandBufferManager::WaitForCommands(bool finish, bool uploadOnly)
 	}
 
 	DeleteFrameObjects(uploadOnly);
-	mNextSubmit = 0;
+	slot.NextSubmit = 0;
 
 	if (finish)
 	{
@@ -250,33 +335,45 @@ void VkCommandBufferManager::WaitForCommands(bool finish, bool uploadOnly)
 
 void VkCommandBufferManager::FinishPendingFrame()
 {
-	if (!mPendingFrameWait)
-		return;
-	mPendingFrameWait = false;
+	if (mSlots[mCurrentSlot].PendingWait)
+		WaitForSlot(mCurrentSlot, true);
+}
 
-	int numWaitFences = min(mNextSubmit, (int)maxConcurrentSubmitCount);
+void VkCommandBufferManager::WaitForSlot(int index, bool timeWait)
+{
+	FrameSlot& slot = mSlots[index];
+	slot.PendingWait = false;
+
+	int numWaitFences = min(slot.NextSubmit, (int)maxConcurrentSubmitCount);
 	if (numWaitFences > 0)
 	{
-		GPUWait.Reset();
-		GPUWait.Clock();
-		vkWaitForFences(fb->device->device, numWaitFences, mSubmitWaitFences, VK_TRUE, std::numeric_limits<uint64_t>::max());
-		vkResetFences(fb->device->device, numWaitFences, mSubmitWaitFences);
-		GPUWait.Unclock();
+		if (timeWait)
+		{
+			GPUWait.Reset();
+			GPUWait.Clock();
+		}
+		vkWaitForFences(fb->device->device, numWaitFences, slot.SubmitWaitFences, VK_TRUE, std::numeric_limits<uint64_t>::max());
+		vkResetFences(fb->device->device, numWaitFences, slot.SubmitWaitFences);
+		if (timeWait)
+			GPUWait.Unclock();
 	}
 
-	mPendingTransferDeleteList.reset();
-	mPendingDrawDeleteList.reset();
-	mNextSubmit = 0;
-	UpdateGpuStats();
+	slot.PendingTransferDeleteList.reset();
+	slot.PendingDrawDeleteList.reset();
+	slot.NextSubmit = 0;
+	UpdateGpuStats(index);
 }
 
 void VkCommandBufferManager::DeleteFrameObjects(bool uploadOnly)
 {
 	// Also free a deferred frame's lists (shutdown calls this after vkDeviceWaitIdle,
 	// while the descriptor pools their sets came from still exist).
-	mPendingTransferDeleteList.reset();
-	if (!uploadOnly)
-		mPendingDrawDeleteList.reset();
+	for (auto& slot : mSlots)
+	{
+		slot.PendingTransferDeleteList.reset();
+		if (!uploadOnly)
+			slot.PendingDrawDeleteList.reset();
+	}
 
 	TransferDeleteList = std::make_unique<DeleteList>();
 	if (!uploadOnly)
@@ -288,43 +385,46 @@ void VkCommandBufferManager::PushGroup(const FString& name)
 	if (!gpuStatActive)
 		return;
 
-	if (mNextTimestampQuery < MaxTimestampQueries && fb->device->GraphicsTimeQueries)
+	FrameSlot& slot = mSlots[mCurrentSlot];
+	if (slot.NextTimestampQuery < MaxTimestampQueries && fb->device->GraphicsTimeQueries)
 	{
 		TimestampQuery q;
 		q.name = name;
-		q.startIndex = mNextTimestampQuery++;
+		q.startIndex = slot.NextTimestampQuery++;
 		q.endIndex = 0;
-		GetDrawCommands()->writeTimestamp(VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, mTimestampQueryPool.get(), q.startIndex);
-		mGroupStack.push_back(timeElapsedQueries.size());
-		timeElapsedQueries.push_back(q);
+		GetDrawCommands()->writeTimestamp(VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, slot.TimestampQueryPool.get(), q.startIndex);
+		slot.GroupStack.push_back(slot.TimeElapsedQueries.size());
+		slot.TimeElapsedQueries.push_back(q);
 	}
 }
 
 void VkCommandBufferManager::PopGroup()
 {
-	if (!gpuStatActive || mGroupStack.empty())
+	FrameSlot& slot = mSlots[mCurrentSlot];
+	if (!gpuStatActive || slot.GroupStack.empty())
 		return;
 
-	TimestampQuery& q = timeElapsedQueries[mGroupStack.back()];
-	mGroupStack.pop_back();
+	TimestampQuery& q = slot.TimeElapsedQueries[slot.GroupStack.back()];
+	slot.GroupStack.pop_back();
 
-	if (mNextTimestampQuery < MaxTimestampQueries && fb->device->GraphicsTimeQueries)
+	if (slot.NextTimestampQuery < MaxTimestampQueries && fb->device->GraphicsTimeQueries)
 	{
-		q.endIndex = mNextTimestampQuery++;
-		GetDrawCommands()->writeTimestamp(VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, mTimestampQueryPool.get(), q.endIndex);
+		q.endIndex = slot.NextTimestampQuery++;
+		GetDrawCommands()->writeTimestamp(VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, slot.TimestampQueryPool.get(), q.endIndex);
 	}
 }
 
-void VkCommandBufferManager::UpdateGpuStats()
+void VkCommandBufferManager::UpdateGpuStats(int index)
 {
+	FrameSlot& slot = mSlots[index];
 	uint64_t timestamps[MaxTimestampQueries];
-	if (mNextTimestampQuery > 0)
-		mTimestampQueryPool->getResults(0, mNextTimestampQuery, sizeof(uint64_t) * mNextTimestampQuery, timestamps, sizeof(uint64_t), VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT);
+	if (slot.NextTimestampQuery > 0)
+		slot.TimestampQueryPool->getResults(0, slot.NextTimestampQuery, sizeof(uint64_t) * slot.NextTimestampQuery, timestamps, sizeof(uint64_t), VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT);
 
 	double timestampPeriod = fb->device->PhysicalDevice.Properties.Properties.limits.timestampPeriod;
 
 	gpuStatOutput = "";
-	for (auto& q : timeElapsedQueries)
+	for (auto& q : slot.TimeElapsedQueries)
 	{
 		if (q.endIndex <= q.startIndex)
 			continue;
@@ -336,8 +436,8 @@ void VkCommandBufferManager::UpdateGpuStats()
 		out.Format("%s=%04.2f ms\n", q.name.GetChars(), timeNS / 1000000.0f);
 		gpuStatOutput += out;
 	}
-	timeElapsedQueries.clear();
-	mGroupStack.clear();
+	slot.TimeElapsedQueries.clear();
+	slot.GroupStack.clear();
 
 	gpuStatActive = keepGpuStatActive;
 	keepGpuStatActive = false;

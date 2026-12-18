@@ -1081,7 +1081,8 @@ void VulkanRenderDevice::Update()
 	Flush3D.Unclock();
 
 	mCommands->WaitForCommands(true);
-	if (!vk_deferframewait)
+	// With the wait deferred (or frames in flight) the stats are read when the frame's wait is done.
+	if (!vk_deferframewait && mCommands->GetFramesInFlight() == 1)
 		mCommands->UpdateGpuStats();
 
 	Super::Update();
@@ -1605,8 +1606,32 @@ TArray<uint8_t> VulkanRenderDevice::GetScreenshotBuffer(int &pitch, ESSType &col
 	return ScreenshotBuffer;
 }
 
+#ifndef NO_SWRENDERER
+EXTERN_CVAR(Int, vid_rendermode)
+#endif
+EXTERN_CVAR(Int, vk_framesinflight)
+
+int VulkanRenderDevice::GetWantedFramesInFlight()
+{
+	int wanted = min((int)vk_framesinflight, mMaxFramesInFlight);
+	if (vk_framesinflight > mMaxFramesInFlight)
+	{
+		static bool warned = false;
+		if (!warned)
+			Printf("vk_framesinflight %d takes effect after the renderer restarts.\n", (int)vk_framesinflight);
+		warned = true;
+	}
+#ifndef NO_SWRENDERER
+	// The software renderer's framebuffer is a mapped image the CPU writes in place.
+	if (vid_rendermode != 4)
+		wanted = 1;
+#endif
+	return wanted;
+}
+
 void VulkanRenderDevice::BeginFrame()
 {
+	mCommands->SetFramesInFlight(GetWantedFramesInFlight());
 	mCommands->FinishPendingFrame();
 	SetViewportRects(nullptr);
 	mViewpoints->Clear();

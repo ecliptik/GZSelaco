@@ -318,6 +318,11 @@ private:
 
 	bool mVSync = false;
 	bool mBGPaused = false;
+
+	// How many frames in flight the per-frame buffers were allocated for (vk_framesinflight
+	// when the renderer started), and how many the current frame allows.
+	int mMaxFramesInFlight = 1;
+	int GetWantedFramesInFlight();
 };
 
 class CVulkanError : public CEngineError
