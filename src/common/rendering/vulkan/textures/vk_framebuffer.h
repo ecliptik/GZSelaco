@@ -41,5 +41,5 @@ private:
 	bool CurrentVSync = false;
 	bool CurrentHdr = false;
 	bool CurrentExclusiveFullscreen = false;
-	int CurrentFramesInFlight = 1;
+	int CurrentImageCount = 0;
 };

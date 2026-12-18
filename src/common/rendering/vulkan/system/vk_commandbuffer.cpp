@@ -364,7 +364,18 @@ void VkCommandBufferManager::WaitForSlot(int index, bool timeWait)
 	slot.PendingTransferDeleteList.reset();
 	slot.PendingDrawDeleteList.reset();
 	slot.NextSubmit = 0;
-	UpdateGpuStats(index);
+
+	if (timeWait)
+	{
+		UpdateGpuStats(index);
+	}
+	else
+	{
+		// An extra wait for another frame in flight (a drain): drop its timings rather than
+		// replace the stat output and toggle gpuStatActive a second time this frame.
+		slot.TimeElapsedQueries.clear();
+		slot.GroupStack.clear();
+	}
 }
 
 void VkCommandBufferManager::DeleteFrameObjects(bool uploadOnly)

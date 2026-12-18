@@ -63,8 +63,10 @@ VkFramebufferManager::~VkFramebufferManager()
 void VkFramebufferManager::AcquireImage()
 {
 	bool exclusiveFullscreen = fb->IsFullscreen() && vk_exclusivefullscreen;
-	int framesInFlight = fb->GetCommands()->GetFramesInFlight();
-	if (SwapChain->Lost() || fb->GetClientWidth() != CurrentWidth || fb->GetClientHeight() != CurrentHeight || fb->GetVSync() != CurrentVSync || CurrentHdr != vk_hdr || CurrentExclusiveFullscreen != exclusiveFullscreen || CurrentFramesInFlight != framesInFlight)
+	// With vsync, two images keep one frame ahead of the display; a second frame in
+	// flight needs a third image to acquire without waiting for the display.
+	int imageCount = (fb->GetVSync() && fb->GetCommands()->GetFramesInFlight() == 1) ? 2 : 3;
+	if (SwapChain->Lost() || fb->GetClientWidth() != CurrentWidth || fb->GetClientHeight() != CurrentHeight || fb->GetVSync() != CurrentVSync || CurrentHdr != vk_hdr || CurrentExclusiveFullscreen != exclusiveFullscreen || (CurrentImageCount != 0 && CurrentImageCount != imageCount))
 	{
 		// The framebuffers and the old swapchain's views are destroyed right away, so any
 		// other frame still in flight must be done with them. (With one frame in flight
@@ -78,11 +80,9 @@ void VkFramebufferManager::AcquireImage()
 		CurrentVSync = fb->GetVSync();
 		CurrentHdr = vk_hdr;
 		CurrentExclusiveFullscreen = exclusiveFullscreen;
-		CurrentFramesInFlight = framesInFlight;
+		CurrentImageCount = imageCount;
 
-		// With vsync, two images keep one frame ahead of the display; a second frame in
-		// flight needs a third image to acquire without waiting for the display.
-		SwapChain->Create(CurrentWidth, CurrentHeight, (CurrentVSync && CurrentFramesInFlight == 1) ? 2 : 3, CurrentVSync, CurrentHdr, CurrentExclusiveFullscreen);
+		SwapChain->Create(CurrentWidth, CurrentHeight, CurrentImageCount, CurrentVSync, CurrentHdr, CurrentExclusiveFullscreen);
 
 		// Only ever add semaphores: an old swapchain's presents may still be using the existing ones.
 		while ((int)RenderFinishedSemaphores.size() < SwapChain->ImageCount())
