@@ -1082,6 +1082,17 @@ void VulkanRenderDevice::Update()
 
 	Flush3D.Clock();
 
+	// Screen wipes and the start screen call Update() without BeginFrame(). With frames in
+	// flight the slot still moves on at every present, so catch up here before Draw2D writes
+	// the stream buffers: otherwise it would overwrite the copy the previous frame is using.
+	if (mCommands->GetFrameSlot() != mSelectedFrameSlot)
+	{
+		mRenderState->EndRenderPass();
+		mCommands->FinishPendingFrame();
+		SelectFrameBuffers();
+		mDescriptorSetManager->UpdateHWBufferSet();
+	}
+
 	GetPostprocess()->SetActiveRenderTarget();
 
 	Draw2D();
