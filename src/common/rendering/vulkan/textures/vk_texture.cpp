@@ -206,6 +206,9 @@ void VkTextureManager::SetLightmap(IVector2 LMTextureSize, int LMTextureCount, c
 	int pixelsize = 4;
 
 	Lightmap.Reset(fb);
+	// The slices' views and framebuffers may still be in use by a frame in flight.
+	for (auto& slice : LightmapSlices)
+		slice.Reset(fb);
 	LightmapSlices.clear();
 
 	Lightmap.Image = ImageBuilder()
