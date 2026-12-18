@@ -15,6 +15,7 @@ This is an unofficial native macOS arm64 port of [GZSelaco](https://github.com/T
 - Fixes a Vulkan swapchain semaphore reuse that the validation layers flagged.
 - Makes OpenGL usable. Apple's OpenGL stops at 4.1 and can't read BC7 textures, the format of most of Selaco's art, so the menu, sprites and many walls drew black. They are now decoded on the CPU in the texture-loading thread. Vulkan is still the faster renderer on a Mac.
 - Lets the GPU finish a frame while the game logic runs, instead of waiting for it after every frame. That gave about 20% more fps on an M1 Max (`vk_deferframewait`, on by default on macOS).
+- Caps how far SSAO samples reach on screen (`gl_ssao_maxradius`, 0.1 of the screen height by default on macOS). Up close the uncapped samples thrashed the texture cache: the SSAO pass went from 3.3-4.5 ms to 1.2 ms, about 77 to 93 fps on an M1 Max. Set it to 0 for the stock look.
 - Bundles OpenAL Soft, libsndfile, mpg123 and the Vulkan loader into the app after each build, so sound, music and Vulkan work from a clean build.
 
 ## You need your own copy of Selaco
