@@ -281,6 +281,9 @@ public:
 	virtual void SetSceneRenderTarget(bool useSSAO) {}
 	virtual void UpdateShadowMap() {}
 	virtual void WaitForCommands(bool finish) {}
+	// Waits for any earlier frame the GPU may still be reading before buffer memory shared by
+	// all pipeline buffers is overwritten in place. Only Vulkan with frames in flight needs it.
+	virtual void WaitForFramesInFlight() {}
 	virtual void SetSaveBuffers(bool yes) {}
 	virtual void ImageTransitionScene(bool unknown) {}
 	virtual void CopyScreenToBuffer(int width, int height, uint8_t* buffer)	{ memset(buffer, 0, width* height); }

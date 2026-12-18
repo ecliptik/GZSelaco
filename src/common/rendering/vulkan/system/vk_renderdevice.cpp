@@ -1709,6 +1709,13 @@ void VulkanRenderDevice::WaitForCommands(bool finish)
 	mCommands->WaitForCommands(finish);
 }
 
+void VulkanRenderDevice::WaitForFramesInFlight()
+{
+	// With one frame in flight this keeps the old behaviour of not waiting at all.
+	if (mCommands && mCommands->GetFramesInFlight() > 1)
+		mCommands->WaitForFramesInFlight();
+}
+
 unsigned int VulkanRenderDevice::GetLightBufferBlockSize() const
 {
 	return mLights->GetBlockSize();

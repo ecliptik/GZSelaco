@@ -255,6 +255,7 @@ public:
 	void Draw2D() override;
 
 	void WaitForCommands(bool finish) override;
+	void WaitForFramesInFlight() override;
 
 	bool RaytracingEnabled();
 

@@ -166,6 +166,9 @@ std::pair<FFlatVertex *, unsigned int> FFlatVertexBuffer::AllocVertices(unsigned
 
 void FFlatVertexBuffer::Copy(int start, int count)
 {
+	// This writes every copy, including any an earlier frame still in flight may be using.
+	screen->WaitForFramesInFlight();
+
 	IVertexBuffer* old = mVertexBuffer;
 
 	for (int n = 0; n < mPipelineNbr; n++)
