@@ -153,6 +153,8 @@ void gl_LoadExtensions()
 	// first test for optional features
 	if (CheckExtension("GL_ARB_texture_compression")) gl.flags |= RFL_TEXTURE_COMPRESSION;
 	if (CheckExtension("GL_EXT_texture_compression_s3tc")) gl.flags |= RFL_TEXTURE_COMPRESSION_S3TC;
+	// BPTC (BC7) is core from OpenGL 4.2. Apple's OpenGL stops at 4.1 and lacks it, so BC7 textures are decoded on the CPU there.
+	if (gl_version >= 4.2f || CheckExtension("GL_ARB_texture_compression_bptc")) gl.flags |= RFL_TEXTURE_COMPRESSION_BPTC;
 
 	if (gl_version < 4.f)
 	{

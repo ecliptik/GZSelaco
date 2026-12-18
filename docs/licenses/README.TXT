@@ -21,6 +21,9 @@ Jean-loup Gailly and Mark Adler.
 
 This software uses the gdtoa package, see gdtoa.txt.
 
+This software uses bcdec by Sergii Kudlai to decode BC7 textures on OpenGL
+drivers that lack BPTC support, under the MIT License. See bcdec.txt.
+
 This software uses the game_music_emu library, which is covered by the GNU Lesser
 General Public License. See lgpl.txt.
 

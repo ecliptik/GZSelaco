@@ -49,8 +49,63 @@
 #include "image.h"
 #include "filesystem.h"
 
+#include <vector>
+
+// bcdec by Sergii Kudlai, MIT or Unlicense (see docs/licenses/bcdec.txt).
+// Used only to decode BC7 textures when the OpenGL driver cannot sample them.
+#define BCDEC_STATIC
+#define BCDEC_IMPLEMENTATION
+#if defined(__clang__) || defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+#endif
+#include "bcdec/bcdec.h"
+#if defined(__clang__) || defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
+
 namespace OpenGLRenderer
 {
+
+//===========================================================================
+//
+// Uploads one mip level of a compressed texture. When the format is BPTC
+// (BC7) and the driver cannot take it (Apple's OpenGL 4.1), the level is
+// decoded to RGBA8 on the CPU and uploaded uncompressed instead; otherwise
+// glCompressedTexImage2D would fail and the texture would stay black.
+//
+//===========================================================================
+
+static void UploadCompressedLevel(int level, int format, int w, int h, int size, const unsigned char* data)
+{
+	const bool bptc = format == GL_COMPRESSED_RGBA_BPTC_UNORM || format == GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM;
+	if (!bptc || (gl.flags & RFL_TEXTURE_COMPRESSION_BPTC))
+	{
+		glCompressedTexImage2D(GL_TEXTURE_2D, level, format, w, h, 0, size, data);
+		return;
+	}
+
+	const int bw = (w + 3) / 4, bh = (h + 3) / 4;
+	if (w <= 0 || h <= 0 || size < bw * bh * BCDEC_BC7_BLOCK_SIZE)
+		return;
+
+	// Decode whole blocks into a buffer padded to a multiple of 4, then upload only the w x h part.
+	thread_local std::vector<unsigned char> decoded;
+	const int pitch = bw * 4 * 4;
+	decoded.resize((size_t)pitch * bh * 4);
+	for (int by = 0; by < bh; by++)
+	{
+		for (int bx = 0; bx < bw; bx++)
+		{
+			bcdec_bc7(data + ((size_t)by * bw + bx) * BCDEC_BC7_BLOCK_SIZE, decoded.data() + (size_t)by * 4 * pitch + bx * 16, pitch);
+		}
+	}
+
+	const GLint internal = format == GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM ? GL_SRGB8_ALPHA8 : GL_RGBA8;
+	glPixelStorei(GL_UNPACK_ROW_LENGTH, bw * 4);
+	glTexImage2D(GL_TEXTURE_2D, level, internal, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, decoded.data());
+	glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+}
 
 
 TexFilter_s TexFilter[] = {
@@ -299,7 +354,7 @@ unsigned int FHardwareTexture::BackgroundCreateCompressedTexture(GLsync* fence, 
 			mipCnt++;
 			if (x == startMip) {
 				// Base texture
-				glCompressedTexImage2D(GL_TEXTURE_2D, 0, format, mipWidth, mipHeight, 0, mipSize, buffer + dataPos);
+				UploadCompressedLevel(0, format, mipWidth, mipHeight, mipSize, buffer + dataPos);
 			}
 			else {
 				glInfo.mipmapped = true;
@@ -392,7 +447,7 @@ unsigned int FHardwareTexture::CreateCompressedTexture(unsigned char* buffer, ui
 				mipCnt++;
 				if (x == startMip) {
 					// Base texture
-					glCompressedTexImage2D(GL_TEXTURE_2D, 0, format, mipWidth, mipHeight, 0, mipSize, buffer + dataPos);
+					UploadCompressedLevel(0, format, mipWidth, mipHeight, mipSize, buffer + dataPos);
 				}
 				else {
 					mipmapped = true;
@@ -529,7 +584,7 @@ bool FHardwareTexture::CreateCompressedMipmap(unsigned int texID, unsigned char*
 	if (rw < w || rh < h)
 		return false;	// We can't create a mipmap of this size, so just bail since we can't work with the pixel data to shrink it
 
-	glCompressedTexImage2D(GL_TEXTURE_2D, mipLevel, format, w, h, 0, size, buffer);
+	UploadCompressedLevel(mipLevel, format, w, h, size, buffer);
 
 	//if (texunit > 0) glActiveTexture(GL_TEXTURE0);
 

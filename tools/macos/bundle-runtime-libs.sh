@@ -4,6 +4,8 @@
 #   OpenAL Soft            -> Contents/Frameworks (oalsound.cpp looks there)
 #   libsndfile, mpg123     -> Contents/MacOS (ZMusic tries the program dir)
 #   Vulkan loader          -> Contents/MacOS (@executable_path rpath)
+# and the license texts from docs/licenses -> Contents/Resources/licenses, so
+# a copy of the app carries the notices of the code built into it.
 # MoltenVK is not bundled: the loader already finds Homebrew's through
 # $prefix/etc/vulkan/icd.d, and a second copy in the bundle gets loaded as
 # well (duplicate Objective-C classes, "may cause mysterious crashes").
@@ -31,6 +33,9 @@ copy "$prefix/opt/openal-soft/lib/libopenal.1.dylib" "$contents/Frameworks"
 copy "$prefix/lib/libsndfile.1.dylib" "$contents/MacOS"
 copy "$prefix/lib/libmpg123.0.dylib" "$contents/MacOS"
 copy "$prefix/lib/libvulkan.1.dylib" "$contents/MacOS"
+licenses="$(cd "$(dirname "$0")/../.." && pwd)/docs/licenses"
+mkdir -p "$contents/Resources/licenses"
+for f in "$licenses"/*; do copy "$f" "$contents/Resources/licenses"; done
 rm -f "$contents/MacOS/libMoltenVK.dylib" "$contents/Resources/vulkan/icd.d/MoltenVK_icd.json"
 [ -e "$prefix/etc/vulkan/icd.d/MoltenVK_icd.json" ] ||
 	echo "bundle-runtime-libs: no MoltenVK ICD in $prefix/etc/vulkan/icd.d (brew install molten-vk), Vulkan unavailable" >&2
