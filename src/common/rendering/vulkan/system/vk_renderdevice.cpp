@@ -966,6 +966,8 @@ void VulkanRenderDevice::StopBackgroundCache() {
 	outputTexQueue.clear();
 }
 
+EXTERN_CVAR(Int, vk_framesinflight)
+
 void VulkanRenderDevice::InitializeState()
 {
 	static bool first = true;
@@ -990,6 +992,12 @@ void VulkanRenderDevice::InitializeState()
 	maxuniformblock = device->PhysicalDevice.Properties.Properties.limits.maxUniformBufferRange;
 
 	mCommands.reset(new VkCommandBufferManager(this, &device->GraphicsQueue, device->GraphicsFamily));
+
+	// The per-frame buffers are allocated once, so a second frame in flight is only possible
+	// if it was asked for when the renderer started. Lowering it later still works.
+	mMaxFramesInFlight = vk_framesinflight >= 2 ? 2 : 1;
+	if (mMaxFramesInFlight > 1)
+		Printf("Vulkan: up to %d frames in flight\n", mMaxFramesInFlight);
 
 	mSamplerManager.reset(new VkSamplerManager(this));
 	mTextureManager.reset(new VkTextureManager(this));
@@ -1613,7 +1621,6 @@ TArray<uint8_t> VulkanRenderDevice::GetScreenshotBuffer(int &pitch, ESSType &col
 #ifndef NO_SWRENDERER
 EXTERN_CVAR(Int, vid_rendermode)
 #endif
-EXTERN_CVAR(Int, vk_framesinflight)
 
 int VulkanRenderDevice::GetWantedFramesInFlight()
 {
