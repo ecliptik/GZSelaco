@@ -1061,6 +1061,8 @@ void VulkanRenderDevice::InitializeState()
 	}
 }
 
+EXTERN_CVAR(Bool, vk_deferframewait)
+
 void VulkanRenderDevice::Update()
 {
 	twoD.Reset();
@@ -1079,7 +1081,8 @@ void VulkanRenderDevice::Update()
 	Flush3D.Unclock();
 
 	mCommands->WaitForCommands(true);
-	mCommands->UpdateGpuStats();
+	if (!vk_deferframewait)
+		mCommands->UpdateGpuStats();
 
 	Super::Update();
 }
@@ -1602,6 +1605,7 @@ TArray<uint8_t> VulkanRenderDevice::GetScreenshotBuffer(int &pitch, ESSType &col
 
 void VulkanRenderDevice::BeginFrame()
 {
+	mCommands->FinishPendingFrame();
 	SetViewportRects(nullptr);
 	mViewpoints->Clear();
 

@@ -111,6 +111,8 @@ void VkCommandBufferManager::BeginFrame()
 
 void VkCommandBufferManager::FlushCommands(VulkanCommandBuffer** commands, size_t count, VkQueue *queue, bool finish, bool lastsubmit)
 {
+	FinishPendingFrame();
+
 	int currentIndex = mNextSubmit % maxConcurrentSubmitCount;
 
 	if (mNextSubmit >= maxConcurrentSubmitCount)
@@ -172,8 +174,18 @@ void VkCommandBufferManager::FlushCommands(bool finish, bool lastsubmit, bool up
 
 extern glcycle_t GPUWait, FPSWait;
 
+// Wait for the GPU at the start of the next frame instead of right after the present,
+// so the game logic between frames overlaps the GPU. On by default only where tested.
+#ifdef __APPLE__
+CVAR(Bool, vk_deferframewait, true, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
+#else
+CVAR(Bool, vk_deferframewait, false, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
+#endif
+
 void VkCommandBufferManager::WaitForCommands(bool finish, bool uploadOnly)
 {
+	FinishPendingFrame();
+
 	if (finish)
 	{
 		Finish.Reset();
@@ -194,6 +206,19 @@ void VkCommandBufferManager::WaitForCommands(bool finish, bool uploadOnly)
 			FPSWait.Unclock();
 		}
 		fb->GetFramebufferManager()->QueuePresent();
+
+		if (vk_deferframewait && !uploadOnly && !mIsUploadOnly)
+		{
+			mPendingFrameWait = true;
+			mPendingTransferDeleteList = std::move(TransferDeleteList);
+			mPendingDrawDeleteList = std::move(DrawDeleteList);
+			TransferDeleteList = std::make_unique<DeleteList>();
+			DrawDeleteList = std::make_unique<DeleteList>();
+			Finish.Unclock();
+			rendered_commandbuffers = current_rendered_commandbuffers;
+			current_rendered_commandbuffers = 0;
+			return;
+		}
 	}
 
 	int numWaitFences = min(mNextSubmit, (int)maxConcurrentSubmitCount);
@@ -223,8 +248,36 @@ void VkCommandBufferManager::WaitForCommands(bool finish, bool uploadOnly)
 	}
 }
 
+void VkCommandBufferManager::FinishPendingFrame()
+{
+	if (!mPendingFrameWait)
+		return;
+	mPendingFrameWait = false;
+
+	int numWaitFences = min(mNextSubmit, (int)maxConcurrentSubmitCount);
+	if (numWaitFences > 0)
+	{
+		GPUWait.Reset();
+		GPUWait.Clock();
+		vkWaitForFences(fb->device->device, numWaitFences, mSubmitWaitFences, VK_TRUE, std::numeric_limits<uint64_t>::max());
+		vkResetFences(fb->device->device, numWaitFences, mSubmitWaitFences);
+		GPUWait.Unclock();
+	}
+
+	mPendingTransferDeleteList.reset();
+	mPendingDrawDeleteList.reset();
+	mNextSubmit = 0;
+	UpdateGpuStats();
+}
+
 void VkCommandBufferManager::DeleteFrameObjects(bool uploadOnly)
 {
+	// Also free a deferred frame's lists (shutdown calls this after vkDeviceWaitIdle,
+	// while the descriptor pools their sets came from still exist).
+	mPendingTransferDeleteList.reset();
+	if (!uploadOnly)
+		mPendingDrawDeleteList.reset();
+
 	TransferDeleteList = std::make_unique<DeleteList>();
 	if (!uploadOnly)
 		DrawDeleteList = std::make_unique<DeleteList>();

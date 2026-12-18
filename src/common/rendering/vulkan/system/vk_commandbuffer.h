@@ -61,6 +61,11 @@ public:
 
 	void DeleteFrameObjects(bool uploadOnly = false);
 
+	// With vk_deferframewait, the end-of-frame wait for the GPU is left pending after
+	// the present and done here, at the start of the next frame or before any other
+	// submit or wait, so game logic between frames overlaps the GPU's work.
+	void FinishPendingFrame();
+
 	bool IsUploadOnly() const { return mIsUploadOnly; }
 
 private:
@@ -69,6 +74,12 @@ private:
 	VulkanRenderDevice* fb = nullptr;
 	VkQueue* fbQueue = nullptr;
 	bool mIsUploadOnly;
+	bool mPendingFrameWait = false;
+	// The deferred frame's delete lists, freed once its wait is done. Objects queued for
+	// deletion after its present (e.g. staging buffers for uploads recorded in the gap)
+	// go to the fresh lists and belong to the next frame.
+	std::unique_ptr<DeleteList> mPendingTransferDeleteList;
+	std::unique_ptr<DeleteList> mPendingDrawDeleteList;
 
 	std::unique_ptr<VulkanCommandPool> mCommandPool;
 	std::unique_ptr<VulkanCommandBuffer> mTransferCommands;
