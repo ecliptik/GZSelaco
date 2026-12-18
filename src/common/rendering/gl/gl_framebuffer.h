@@ -79,6 +79,7 @@ struct GlTexLoadOut {
 	unsigned char* pixels		= nullptr;		// Returned when we can't upload in the backghround thread
 	size_t pixelsSize = 0, totalDataSize = 0;
 	int pixelW = 0, pixelH = 0, mipLevels = -1;
+	int glFormat = 0;		// Format of pixels if it differs from imgSource->getGLFormat() (a decoded BC7 chain)
 	GLTexLoadField flags;
 	GLsync uploadFence;
 	int lump = -1;

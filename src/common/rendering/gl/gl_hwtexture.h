@@ -25,6 +25,11 @@ class FCanvasTexture;
 namespace OpenGLRenderer
 {
 
+// BC7 fallback for OpenGL drivers without BPTC (gl_hwtexture.cpp)
+bool GLNeedsBPTCDecode(int format);
+unsigned char* DecodeBPTCChain(const unsigned char* data, size_t totalSize, int w, int h, int numMips, size_t& baseSize, size_t& decodedSize);
+
+
 class FHardwareTexture : public IHardwareTexture
 {
 public:
@@ -82,6 +87,7 @@ public:
 	unsigned int CreateCompressedTexture(unsigned char* buffer, int w, int h, int texunit, bool mipmap, CompressionFormat format, const char* name) override;
 	void Finalize() { }
 	unsigned int BackgroundCreateTexture(GLsync* fence, unsigned char* buffer, int w, int h, int texunit, bool mipmap, bool indexed, const char* name, bool forceNoMips = false);
+	// format may also be GL_RGBA8 or GL_SRGB8_ALPHA8 for a BC7 chain already decoded by DecodeBPTCChain
 	unsigned int BackgroundCreateCompressedTexture(GLsync *fence, unsigned char* buffer, uint32_t dataSize, uint32_t totalSize, int w, int h, int format, int texunit, int numMips, const char* name, bool forceNoMips = false, bool allowQualityReduction = false);
 	unsigned int CreateCompressedTexture(unsigned char* buffer, uint32_t dataSize, uint32_t totalSize, int w, int h, int format, int texunit, int numMips, const char* name, bool forceNoMips = false, bool allowQualityReduction = false);
 	bool CreateCompressedMipmap(unsigned int glTexID, unsigned char* buffer, int mipLevel, int w, int h, int format, int32_t size, int texunit);

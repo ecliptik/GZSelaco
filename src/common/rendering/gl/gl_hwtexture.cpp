@@ -69,42 +69,115 @@ namespace OpenGLRenderer
 
 //===========================================================================
 //
-// Uploads one mip level of a compressed texture. When the format is BPTC
-// (BC7) and the driver cannot take it (Apple's OpenGL 4.1), the level is
-// decoded to RGBA8 on the CPU and uploaded uncompressed instead; otherwise
-// glCompressedTexImage2D would fail and the texture would stay black.
+// BC7 (BPTC) fallback for drivers without it, such as Apple's OpenGL 4.1,
+// where glCompressedTexImage2D fails and the texture stays black. BC7 data
+// is decoded to RGBA8 and uploaded uncompressed: in the texture loader
+// thread for background loads (DecodeBPTCChain, passing GL_RGBA8 or
+// GL_SRGB8_ALPHA8 as the format of the decoded chain), or level by level
+// on upload otherwise.
 //
 //===========================================================================
 
-static void UploadCompressedLevel(int level, int format, int w, int h, int size, const unsigned char* data)
+static bool IsBPTC(int format)
 {
-	const bool bptc = format == GL_COMPRESSED_RGBA_BPTC_UNORM || format == GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM;
-	if (!bptc || (gl.flags & RFL_TEXTURE_COMPRESSION_BPTC))
-	{
-		glCompressedTexImage2D(GL_TEXTURE_2D, level, format, w, h, 0, size, data);
-		return;
-	}
+	return format == GL_COMPRESSED_RGBA_BPTC_UNORM || format == GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM;
+}
 
+static bool IsDecodedRGBA(int format)
+{
+	return format == GL_RGBA8 || format == GL_SRGB8_ALPHA8;
+}
+
+bool GLNeedsBPTCDecode(int format)
+{
+	return IsBPTC(format) && !(gl.flags & RFL_TEXTURE_COMPRESSION_BPTC);
+}
+
+// Byte size of one mip level in the given format
+static size_t LevelSize(int format, int w, int h)
+{
+	if (IsDecodedRGBA(format)) return (size_t)w * h * 4;
+	const size_t block = format == GL_COMPRESSED_RGB_S3TC_DXT1_EXT || format == GL_COMPRESSED_SRGB_S3TC_DXT1_EXT ? 8 : 16;
+	return (size_t)std::max(1, (w + 3) / 4) * std::max(1, (h + 3) / 4) * block;
+}
+
+// Decodes one BC7 level of w x h into dest, with rows of destPitch bytes
+static void DecodeBC7Level(const unsigned char* data, int w, int h, unsigned char* dest, int destPitch)
+{
 	const int bw = (w + 3) / 4, bh = (h + 3) / 4;
-	if (w <= 0 || h <= 0 || size < bw * bh * BCDEC_BC7_BLOCK_SIZE)
-		return;
-
-	// Decode whole blocks into a buffer padded to a multiple of 4, then upload only the w x h part.
-	thread_local std::vector<unsigned char> decoded;
-	const int pitch = bw * 4 * 4;
-	decoded.resize((size_t)pitch * bh * 4);
+	unsigned char edge[4 * 4 * 4];
 	for (int by = 0; by < bh; by++)
 	{
 		for (int bx = 0; bx < bw; bx++)
 		{
-			bcdec_bc7(data + ((size_t)by * bw + bx) * BCDEC_BC7_BLOCK_SIZE, decoded.data() + (size_t)by * 4 * pitch + bx * 16, pitch);
+			const unsigned char* block = data + ((size_t)by * bw + bx) * BCDEC_BC7_BLOCK_SIZE;
+			unsigned char* out = dest + (size_t)by * 4 * destPitch + bx * 16;
+			const int cw = std::min(4, w - bx * 4), ch = std::min(4, h - by * 4);
+			if (cw == 4 && ch == 4)
+			{
+				bcdec_bc7(block, out, destPitch);
+			}
+			else
+			{
+				// Partial block at the right or bottom edge: decode aside, copy the part inside the texture
+				bcdec_bc7(block, edge, 16);
+				for (int y = 0; y < ch; y++) memcpy(out + (size_t)y * destPitch, edge + y * 16, cw * 4);
+			}
 		}
 	}
+}
 
+// Decodes a BC7 mip chain to an RGBA8 chain allocated with malloc.
+// Returns nullptr if the data is too short for even the first level.
+unsigned char* DecodeBPTCChain(const unsigned char* data, size_t totalSize, int w, int h, int numMips, size_t& baseSize, size_t& decodedSize)
+{
+	size_t outSize = 0, pos = 0;
+	int levels = 0;
+	for (int mw = w, mh = h; levels < std::max(1, numMips); levels++, mw = std::max(1, mw >> 1), mh = std::max(1, mh >> 1))
+	{
+		const size_t size = LevelSize(GL_COMPRESSED_RGBA_BPTC_UNORM, mw, mh);
+		if (totalSize - pos < size) break;
+		pos += size;
+		outSize += (size_t)mw * mh * 4;
+	}
+	if (levels == 0) return nullptr;
+
+	unsigned char* out = (unsigned char*)malloc(outSize);
+	if (out == nullptr) return nullptr;
+	pos = 0;
+	size_t outPos = 0;
+	for (int i = 0, mw = w, mh = h; i < levels; i++, mw = std::max(1, mw >> 1), mh = std::max(1, mh >> 1))
+	{
+		DecodeBC7Level(data + pos, mw, mh, out + outPos, mw * 4);
+		pos += LevelSize(GL_COMPRESSED_RGBA_BPTC_UNORM, mw, mh);
+		outPos += (size_t)mw * mh * 4;
+	}
+	baseSize = (size_t)w * h * 4;
+	decodedSize = outSize;
+	return out;
+}
+
+// Uploads one mip level of a compressed (or, see above, decoded) texture
+static void UploadCompressedLevel(int level, int format, int w, int h, int size, const unsigned char* data)
+{
+	if (IsDecodedRGBA(format))
+	{
+		glTexImage2D(GL_TEXTURE_2D, level, format, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+		return;
+	}
+	if (!GLNeedsBPTCDecode(format))
+	{
+		glCompressedTexImage2D(GL_TEXTURE_2D, level, format, w, h, 0, size, data);
+		return;
+	}
+	if (w <= 0 || h <= 0 || (size_t)size < LevelSize(format, w, h))
+		return;
+
+	thread_local std::vector<unsigned char> decoded;
+	decoded.resize((size_t)w * h * 4);
+	DecodeBC7Level(data, w, h, decoded.data(), w * 4);
 	const GLint internal = format == GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM ? GL_SRGB8_ALPHA8 : GL_RGBA8;
-	glPixelStorei(GL_UNPACK_ROW_LENGTH, bw * 4);
 	glTexImage2D(GL_TEXTURE_2D, level, internal, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, decoded.data());
-	glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
 }
 
 
@@ -304,14 +377,9 @@ void FHardwareTexture::CreateInvalid(int texUnit) {
 }
 
 
-static inline uint32_t GetFormatBlockSize(int format) {
-	return format == GL_COMPRESSED_RGB_S3TC_DXT1_EXT || format == GL_COMPRESSED_SRGB_S3TC_DXT1_EXT ? 8 : 16;
-}
-
 // Add a BC7 compressed texture and mipmaps
 unsigned int FHardwareTexture::BackgroundCreateCompressedTexture(GLsync* fence, unsigned char* buffer, uint32_t dataSize, uint32_t totalSize, int w, int h, int format, int texunit, int numMips, const char* name, bool forceNoMips, bool allowQualityReduction) {
 	int rh, rw;
-	uint32_t blockSize = GetFormatBlockSize(format);
 
 	glGetError();
 
@@ -369,7 +437,7 @@ unsigned int FHardwareTexture::BackgroundCreateCompressedTexture(GLsync* fence, 
 
 		mipWidth = std::max(1u, (mipWidth >> 1));
 		mipHeight = std::max(1u, (mipHeight >> 1));
-		mipSize = std::max(1u, ((mipWidth + 3) / 4)) * std::max(1u, ((mipHeight + 3) / 4)) * blockSize;
+		mipSize = LevelSize(format, mipWidth, mipHeight);
 	}
 
 	if (forceNoMips) {
@@ -398,7 +466,6 @@ unsigned int FHardwareTexture::BackgroundCreateCompressedTexture(GLsync* fence, 
 
 unsigned int FHardwareTexture::CreateCompressedTexture(unsigned char* buffer, uint32_t dataSize, uint32_t totalSize, int w, int h, int format, int texunit, int numMips, const char* name, bool forceNoMips, bool allowQualityReduction) {
 	int rh, rw;
-	uint32_t blockSize = GetFormatBlockSize(format);
 	
 	glGetError();
 
@@ -462,7 +529,7 @@ unsigned int FHardwareTexture::CreateCompressedTexture(unsigned char* buffer, ui
 
 			mipWidth = std::max(1u, (mipWidth >> 1));
 			mipHeight = std::max(1u, (mipHeight >> 1));
-			mipSize = (size_t)std::max(1u, ((mipWidth + 3) / 4)) * std::max(1u, ((mipHeight + 3) / 4)) * blockSize;
+			mipSize = LevelSize(format, mipWidth, mipHeight);
 		}
 
 	if (forceNoMips) {

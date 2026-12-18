@@ -180,6 +180,7 @@ bool GlTexLoadThread::loadResource(GlTexLoadIn & input, GlTexLoadOut & output) {
 	output.spi.shouldExpand = input.spi.shouldExpand;
 	output.gtex = input.gtex;
 	output.mipLevels = -1;
+	output.glFormat = 0;
 	output.texUnit = input.texUnit;
 	output.flags = input.flags;
 	output.error = GL_TEXLOAD_ERR_NONE;
@@ -256,8 +257,25 @@ bool GlTexLoadThread::loadResource(GlTexLoadIn & input, GlTexLoadOut & output) {
 				return true;
 			}
 
+			int glFormat = src->getGLFormat();
+			if (GLNeedsBPTCDecode(glFormat)) {
+				// The driver can't take BC7: decode it here, off the main thread
+				size_t baseSize = 0, decodedSize = 0;
+				unsigned char* decoded = DecodeBPTCChain(pixelData, output.totalDataSize, buffWidth, buffHeight, numMipLevels, baseSize, decodedSize);
+				free(pixelData);
+				if (decoded == nullptr) {
+					output.error = GL_TEXLOAD_ERR_FORMAT;
+					return true;
+				}
+				pixelData = decoded;
+				pixelDataSize = baseSize;
+				output.totalDataSize = decodedSize;
+				glFormat = glFormat == GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM ? GL_SRGB8_ALPHA8 : GL_RGBA8;
+				output.glFormat = glFormat;
+			}
+
 			if (uploadPossible) {
-				if (output.tex->BackgroundCreateCompressedTexture(&output.uploadFence, pixelData, (uint32_t)pixelDataSize, (uint32_t)output.totalDataSize, buffWidth, buffHeight, src->getGLFormat(), input.texUnit, numMipLevels, "GlTexLoadThread::loadResource(Compressed)", !allowMips, input.flags.AllowQualityReduction) <= 0) {
+				if (output.tex->BackgroundCreateCompressedTexture(&output.uploadFence, pixelData, (uint32_t)pixelDataSize, (uint32_t)output.totalDataSize, buffWidth, buffHeight, glFormat, input.texUnit, numMipLevels, "GlTexLoadThread::loadResource(Compressed)", !allowMips, input.flags.AllowQualityReduction) <= 0) {
 					output.error = GL_TEXLOAD_ERR_UPLOAD;
 					return true;
 				}
@@ -758,7 +776,7 @@ void OpenGLFrameBuffer::UpdateBackgroundCache(bool flush) {
 				// If we have pixels to upload, upload them here
 				if (loaded.pixels) {
 					if (loaded.imgSource->IsGPUOnly()) {
-						loaded.tex->BackgroundCreateCompressedTexture(&loaded.uploadFence, loaded.pixels, loaded.pixelsSize, loaded.totalDataSize, loaded.pixelW, loaded.pixelH, loaded.imgSource->getGLFormat(), loaded.texUnit, loaded.mipLevels, "OpenGLFrameBuffer::UpdateBackgroundCache()", !loaded.flags.CreateMips, loaded.flags.AllowQualityReduction);
+						loaded.tex->BackgroundCreateCompressedTexture(&loaded.uploadFence, loaded.pixels, loaded.pixelsSize, loaded.totalDataSize, loaded.pixelW, loaded.pixelH, loaded.glFormat ? loaded.glFormat : loaded.imgSource->getGLFormat(), loaded.texUnit, loaded.mipLevels, "OpenGLFrameBuffer::UpdateBackgroundCache()", !loaded.flags.CreateMips, loaded.flags.AllowQualityReduction);
 					}
 					else {
 						loaded.tex->BackgroundCreateTexture(&loaded.uploadFence, loaded.pixels, loaded.pixelW, loaded.pixelH, loaded.texUnit, loaded.flags.CreateMips, false, "OpenGLFrameBuffer::UpdateBackgroundCache()", !loaded.flags.CreateMips);
