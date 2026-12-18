@@ -509,6 +509,12 @@ void VkRenderState::EndFrame()
 	mStreamBufferWriter.Reset();
 }
 
+void VkRenderState::ResetStreamWriters()
+{
+	mMatrixBufferWriter.Reset();
+	mStreamBufferWriter.Reset();
+}
+
 void VkRenderState::EnableDrawBuffers(int count, bool apply)
 {
 	if (mRenderTarget.DrawBuffers != count)

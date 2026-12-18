@@ -51,6 +51,9 @@ public:
 	void Bind(int bindingpoint, uint32_t offset);
 	void EndRenderPass();
 	void EndFrame();
+	// Restarts the stream and matrix writers, e.g. after they were pointed at another copy of
+	// their buffers: offsets (and the matrix writer's reuse of unchanged data) refer to the old one.
+	void ResetStreamWriters();
 
 protected:
 	void Apply(int dt);

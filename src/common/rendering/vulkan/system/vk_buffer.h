@@ -3,6 +3,7 @@
 
 #include "zvulkan/vulkanobjects.h"
 #include <list>
+#include <vector>
 
 class VulkanRenderDevice;
 class VkHardwareBuffer;
@@ -18,8 +19,11 @@ public:
 	VkBufferManager(VulkanRenderDevice* fb);
 	~VkBufferManager();
 
-	void Init();
+	void Init(int framesInFlight);
 	void Deinit();
+
+	// Points the per-frame stream buffers at the copy for this frame slot.
+	void SelectFrameSlot(int slot);
 
 	IVertexBuffer* CreateVertexBuffer();
 	IIndexBuffer* CreateIndexBuffer();
@@ -51,15 +55,18 @@ private:
 class VkStreamBuffer
 {
 public:
-	VkStreamBuffer(VkBufferManager* buffers, size_t structSize, size_t count);
+	// One copy of the buffer per frame in flight: the CPU writes it in place each frame.
+	VkStreamBuffer(VkBufferManager* buffers, size_t structSize, size_t count, int copies);
 	~VkStreamBuffer();
 
 	uint32_t NextStreamDataBlock();
 	void Reset() { mStreamDataOffset = 0; }
+	void SelectCopy(int index) { UniformBuffer = mCopies[index % mCopies.size()]; }
 
 	VkHardwareDataBuffer* UniformBuffer = nullptr;
 
 private:
+	std::vector<VkHardwareDataBuffer*> mCopies;
 	uint32_t mBlockSize = 0;
 	uint32_t mStreamDataOffset = 0;
 };

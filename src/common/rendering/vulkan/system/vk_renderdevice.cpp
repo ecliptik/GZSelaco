@@ -995,7 +995,7 @@ void VulkanRenderDevice::InitializeState()
 	mTextureManager.reset(new VkTextureManager(this));
 	mFramebufferManager.reset(new VkFramebufferManager(this));
 	mBufferManager.reset(new VkBufferManager(this));
-	mBufferManager->Init();
+	mBufferManager->Init(mMaxFramesInFlight);
 
 	mScreenBuffers.reset(new VkRenderBuffers(this));
 	mSaveBuffers.reset(new VkRenderBuffers(this));
@@ -1633,6 +1633,7 @@ void VulkanRenderDevice::BeginFrame()
 {
 	mCommands->SetFramesInFlight(GetWantedFramesInFlight());
 	mCommands->FinishPendingFrame();
+	SelectFrameBuffers();
 	SetViewportRects(nullptr);
 	mViewpoints->Clear();
 
@@ -1647,6 +1648,18 @@ void VulkanRenderDevice::BeginFrame()
 
 	// Upload textures loaded externally but cannot be uploaded in a thread
 	UploadLoadedTextures();
+}
+
+void VulkanRenderDevice::SelectFrameBuffers()
+{
+	// With one frame in flight the slot never changes.
+	int slot = mCommands->GetFrameSlot();
+	if (slot == mSelectedFrameSlot)
+		return;
+	mSelectedFrameSlot = slot;
+
+	mBufferManager->SelectFrameSlot(slot);
+	mRenderState->ResetStreamWriters();
 }
 
 void VulkanRenderDevice::InitLightmap(IVector2 LMTextureSize, int LMTextureCount, TArray<uint8_t>& LMTextureData, bool LMCompressed)

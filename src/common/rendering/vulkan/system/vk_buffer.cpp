@@ -33,12 +33,18 @@ VkBufferManager::~VkBufferManager()
 {
 }
 
-void VkBufferManager::Init()
+void VkBufferManager::Init(int framesInFlight)
 {
-	MatrixBuffer.reset(new VkStreamBuffer(this, sizeof(MatricesUBO), 50000));
-	StreamBuffer.reset(new VkStreamBuffer(this, sizeof(StreamUBO), 300));
+	MatrixBuffer.reset(new VkStreamBuffer(this, sizeof(MatricesUBO), 50000, framesInFlight));
+	StreamBuffer.reset(new VkStreamBuffer(this, sizeof(StreamUBO), 300, framesInFlight));
 
 	CreateFanToTrisIndexBuffer();
+}
+
+void VkBufferManager::SelectFrameSlot(int slot)
+{
+	MatrixBuffer->SelectCopy(slot);
+	StreamBuffer->SelectCopy(slot);
 }
 
 void VkBufferManager::Deinit()
@@ -109,17 +115,23 @@ void VkBufferManager::CreateFanToTrisIndexBuffer()
 
 /////////////////////////////////////////////////////////////////////////////
 
-VkStreamBuffer::VkStreamBuffer(VkBufferManager* buffers, size_t structSize, size_t count)
+VkStreamBuffer::VkStreamBuffer(VkBufferManager* buffers, size_t structSize, size_t count, int copies)
 {
 	mBlockSize = static_cast<uint32_t>((structSize + screen->uniformblockalignment - 1) / screen->uniformblockalignment * screen->uniformblockalignment);
 
-	UniformBuffer = (VkHardwareDataBuffer*)buffers->CreateDataBuffer(-1, false, false);
-	UniformBuffer->SetData(mBlockSize * count, nullptr, BufferUsageType::Persistent);
+	for (int i = 0; i < copies; i++)
+	{
+		auto buffer = (VkHardwareDataBuffer*)buffers->CreateDataBuffer(-1, false, false);
+		buffer->SetData(mBlockSize * count, nullptr, BufferUsageType::Persistent);
+		mCopies.push_back(buffer);
+	}
+	UniformBuffer = mCopies[0];
 }
 
 VkStreamBuffer::~VkStreamBuffer()
 {
-	delete UniformBuffer;
+	for (auto buffer : mCopies)
+		delete buffer;
 }
 
 uint32_t VkStreamBuffer::NextStreamDataBlock()

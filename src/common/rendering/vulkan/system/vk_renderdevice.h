@@ -323,6 +323,10 @@ private:
 	// when the renderer started), and how many the current frame allows.
 	int mMaxFramesInFlight = 1;
 	int GetWantedFramesInFlight();
+
+	// Points the buffers the CPU writes each frame at the current frame slot's copies.
+	void SelectFrameBuffers();
+	int mSelectedFrameSlot = 0;
 };
 
 class CVulkanError : public CEngineError
