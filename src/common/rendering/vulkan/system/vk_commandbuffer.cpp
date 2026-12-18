@@ -105,10 +105,13 @@ void VkCommandBufferManager::SetFramesInFlight(int count)
 
 void VkCommandBufferManager::WaitForFramesInFlight()
 {
+	// Oldest frame first, which is the current slot's: delete lists must be freed in the
+	// order they were filled (a descriptor pool can be retired after sets allocated from it).
 	for (int i = 0; i < MaxFramesInFlight; i++)
 	{
-		if (mSlots[i].PendingWait)
-			WaitForSlot(i, false);
+		int index = (mCurrentSlot + i) % MaxFramesInFlight;
+		if (mSlots[index].PendingWait)
+			WaitForSlot(index, false);
 	}
 }
 
@@ -368,8 +371,9 @@ void VkCommandBufferManager::DeleteFrameObjects(bool uploadOnly)
 {
 	// Also free a deferred frame's lists (shutdown calls this after vkDeviceWaitIdle,
 	// while the descriptor pools their sets came from still exist).
-	for (auto& slot : mSlots)
+	for (int i = 0; i < MaxFramesInFlight; i++)
 	{
+		FrameSlot& slot = mSlots[(mCurrentSlot + i) % MaxFramesInFlight]; // oldest first
 		slot.PendingTransferDeleteList.reset();
 		if (!uploadOnly)
 			slot.PendingDrawDeleteList.reset();
