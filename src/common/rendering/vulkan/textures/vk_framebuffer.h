@@ -24,7 +24,10 @@ public:
 	std::shared_ptr<VulkanSwapChain> SwapChain;
 	int PresentImageIndex = -1;
 
-	std::unique_ptr<VulkanSemaphore> SwapChainImageAvailableSemaphore;
+	// One per frame slot: with two frames in flight the previous frame's submit may not have
+	// waited on its semaphore yet when the next acquire signals (VUID-vkAcquireNextImageKHR-semaphore-01779).
+	std::unique_ptr<VulkanSemaphore> SwapChainImageAvailableSemaphores[2];
+	VulkanSemaphore* GetImageAvailableSemaphore();
 	// One per swapchain image: presenting image N may still hold its semaphore
 	// when the next frame's submit signals, so a single shared one is reused too
 	// early (VUID-vkQueueSubmit-pSignalSemaphores-00067).
@@ -38,4 +41,5 @@ private:
 	bool CurrentVSync = false;
 	bool CurrentHdr = false;
 	bool CurrentExclusiveFullscreen = false;
+	int CurrentFramesInFlight = 1;
 };

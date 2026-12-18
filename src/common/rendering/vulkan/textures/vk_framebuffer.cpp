@@ -25,6 +25,7 @@
 #include <zvulkan/vulkanbuilders.h>
 #include <zvulkan/vulkanswapchain.h>
 #include "vulkan/system/vk_renderdevice.h"
+#include "vulkan/system/vk_commandbuffer.h"
 #include "vulkan/renderer/vk_postprocess.h"
 #include "vk_framebuffer.h"
 
@@ -36,10 +37,23 @@ VkFramebufferManager::VkFramebufferManager(VulkanRenderDevice* fb) : fb(fb)
 	SwapChain = VulkanSwapChainBuilder()
 		.Create(fb->device.get());
 
-	SwapChainImageAvailableSemaphore = SemaphoreBuilder()
+	SwapChainImageAvailableSemaphores[0] = SemaphoreBuilder()
 		.DebugName("SwapChainImageAvailableSemaphore")
 		.Create(fb->device.get());
 
+}
+
+VulkanSemaphore* VkFramebufferManager::GetImageAvailableSemaphore()
+{
+	int slot = fb->GetCommands()->GetFrameSlot();
+	auto& semaphore = SwapChainImageAvailableSemaphores[slot];
+	if (!semaphore)
+	{
+		semaphore = SemaphoreBuilder()
+			.DebugName("SwapChainImageAvailableSemaphore")
+			.Create(fb->device.get());
+	}
+	return semaphore.get();
 }
 
 VkFramebufferManager::~VkFramebufferManager()
@@ -49,8 +63,14 @@ VkFramebufferManager::~VkFramebufferManager()
 void VkFramebufferManager::AcquireImage()
 {
 	bool exclusiveFullscreen = fb->IsFullscreen() && vk_exclusivefullscreen;
-	if (SwapChain->Lost() || fb->GetClientWidth() != CurrentWidth || fb->GetClientHeight() != CurrentHeight || fb->GetVSync() != CurrentVSync || CurrentHdr != vk_hdr || CurrentExclusiveFullscreen != exclusiveFullscreen)
+	int framesInFlight = fb->GetCommands()->GetFramesInFlight();
+	if (SwapChain->Lost() || fb->GetClientWidth() != CurrentWidth || fb->GetClientHeight() != CurrentHeight || fb->GetVSync() != CurrentVSync || CurrentHdr != vk_hdr || CurrentExclusiveFullscreen != exclusiveFullscreen || CurrentFramesInFlight != framesInFlight)
 	{
+		// The framebuffers and the old swapchain's views are destroyed right away, so any
+		// other frame still in flight must be done with them. (With one frame in flight
+		// the previous frame was already waited for.)
+		fb->GetCommands()->WaitForFramesInFlight();
+
 		Framebuffers.clear();
 
 		CurrentWidth = fb->GetClientWidth();
@@ -58,8 +78,11 @@ void VkFramebufferManager::AcquireImage()
 		CurrentVSync = fb->GetVSync();
 		CurrentHdr = vk_hdr;
 		CurrentExclusiveFullscreen = exclusiveFullscreen;
+		CurrentFramesInFlight = framesInFlight;
 
-		SwapChain->Create(CurrentWidth, CurrentHeight, CurrentVSync ? 2 : 3, CurrentVSync, CurrentHdr, CurrentExclusiveFullscreen);
+		// With vsync, two images keep one frame ahead of the display; a second frame in
+		// flight needs a third image to acquire without waiting for the display.
+		SwapChain->Create(CurrentWidth, CurrentHeight, (CurrentVSync && CurrentFramesInFlight == 1) ? 2 : 3, CurrentVSync, CurrentHdr, CurrentExclusiveFullscreen);
 
 		// Only ever add semaphores: an old swapchain's presents may still be using the existing ones.
 		while ((int)RenderFinishedSemaphores.size() < SwapChain->ImageCount())
@@ -70,7 +93,7 @@ void VkFramebufferManager::AcquireImage()
 		}
 	}
 
-	PresentImageIndex = SwapChain->AcquireImage(SwapChainImageAvailableSemaphore.get());
+	PresentImageIndex = SwapChain->AcquireImage(GetImageAvailableSemaphore());
 	if (PresentImageIndex != -1)
 	{
 		fb->GetPostprocess()->DrawPresentTexture(fb->mOutputLetterbox, true, false);
