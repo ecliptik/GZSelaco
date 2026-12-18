@@ -13,6 +13,7 @@ This is an unofficial native macOS arm64 port of [GZSelaco](https://github.com/T
 - Vulkan through MoltenVK, including HDR output (the "Enable HDR (Experimental)" video setting). Without this the engine fell back to OpenGL 4.1, which has no HDR.
 - Fixes the magenta start screen. Metal doesn't clear new render targets, and leftover NaNs showed through.
 - Fixes a Vulkan swapchain semaphore reuse that the validation layers flagged.
+- Lets the GPU finish a frame while the game logic runs, instead of waiting for it after every frame. That gave about 20% more fps on an M1 Max (`vk_deferframewait`, on by default on macOS).
 - Bundles OpenAL Soft, libsndfile, mpg123 and the Vulkan loader into the app after each build, so sound, music and Vulkan work from a clean build.
 
 ## You need your own copy of Selaco
