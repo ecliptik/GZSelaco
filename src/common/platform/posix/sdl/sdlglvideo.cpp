@@ -360,6 +360,13 @@ SDLVideo::SDLVideo ()
 
 	if (Priv::vulkanEnabled)
 	{
+#ifdef __APPLE__
+		// MoltenVK reads its configuration from the environment, so set it before
+		// SDL loads the Vulkan library. Encoding each Metal command buffer at
+		// vkEndCommandBuffer, instead of all of them inside vkQueueSubmit, measured
+		// 93 -> 100 fps on an M1 Max. An existing variable takes precedence.
+		setenv("MVK_CONFIG_PREFILL_METAL_COMMAND_BUFFERS", "1", 0);
+#endif
 		Priv::CreateWindow(SDL_WINDOW_VULKAN | SDL_WINDOW_HIDDEN | (vid_fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
 
 		if (Priv::window == nullptr)
