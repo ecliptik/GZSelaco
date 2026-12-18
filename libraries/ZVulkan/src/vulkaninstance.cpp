@@ -109,6 +109,8 @@ void VulkanInstance::CreateInstance()
 		createInfo.enabledLayerCount = (uint32_t)enabledValidationLayersCStr.size();
 		createInfo.ppEnabledLayerNames = enabledValidationLayersCStr.data();
 		createInfo.ppEnabledExtensionNames = enabledExtensionsCStr.data();
+		if (EnabledExtensions.find("VK_KHR_portability_enumeration") != EnabledExtensions.end())
+			createInfo.flags |= 0x00000001; // VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR
 
 		result = vkCreateInstance(&createInfo, nullptr, &Instance);
 		if (result >= VK_SUCCESS)

@@ -1695,6 +1695,11 @@ VulkanInstanceBuilder::VulkanInstanceBuilder()
 
 	OptionalExtension(VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME);
 	OptionalExtension(VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME);
+#ifdef __APPLE__
+	// MoltenVK is a portability driver: the Vulkan loader only lists it when
+	// the instance enables this extension (see VulkanInstance::CreateInstance).
+	OptionalExtension("VK_KHR_portability_enumeration");
+#endif
 }
 
 VulkanInstanceBuilder& VulkanInstanceBuilder::ApiVersionsToTry(const std::vector<uint32_t>& versions)
@@ -1772,6 +1777,10 @@ VulkanDeviceBuilder::VulkanDeviceBuilder()
 {
 	OptionalExtension(VK_KHR_DEDICATED_ALLOCATION_EXTENSION_NAME);
 	OptionalExtension(VK_KHR_GET_MEMORY_REQUIREMENTS_2_EXTENSION_NAME);
+#ifdef __APPLE__
+	// The spec requires enabling this on devices that offer it (MoltenVK).
+	OptionalExtension("VK_KHR_portability_subset");
+#endif
 }
 
 VulkanDeviceBuilder& VulkanDeviceBuilder::RequireExtension(const std::string& extensionName)

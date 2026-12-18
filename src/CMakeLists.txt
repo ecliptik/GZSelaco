@@ -1439,6 +1439,11 @@ if( APPLE )
 	# Dymanic libraries like libvulkan.dylib or libMoltenVK.dylib will be loaded by dlopen()
 	# if placed in the directory with the main executable
 	set( CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -rpath @executable_path" )
+
+	# Put the dlopen()ed audio and Vulkan libraries from Homebrew into the bundle.
+	add_custom_command( TARGET zdoom POST_BUILD
+		COMMAND sh ${CMAKE_SOURCE_DIR}/tools/macos/bundle-runtime-libs.sh $<TARGET_BUNDLE_DIR:zdoom>
+		VERBATIM )
 endif()
 
 if( WIN32 )
