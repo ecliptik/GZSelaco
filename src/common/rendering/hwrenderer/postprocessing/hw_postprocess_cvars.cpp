@@ -74,6 +74,19 @@ CVAR(Float, gl_ssao_strength, 0.7f, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 CVAR(Int, gl_ssao_debug, 0, 0)
 CVAR(Float, gl_ssao_bias, 0.2f, 0)
 CVAR(Float, gl_ssao_radius, 80.0f, 0)
+
+// Largest SSAO sampling radius on screen, as a fraction of the screen height (0 = no limit).
+// Up close the radius in pixels grows without bound, and the scattered depth reads thrash the
+// texture cache: on an M1 Max the occlusion pass took 3.3-4.5 ms uncapped and 1.2 ms at 0.1.
+// Capped by default on macOS only, where the cost was measured.
+#ifdef __APPLE__
+CUSTOM_CVAR(Float, gl_ssao_maxradius, 0.1f, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
+#else
+CUSTOM_CVAR(Float, gl_ssao_maxradius, 0.0f, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
+#endif
+{
+	if (self < 0.0f) self = 0.0f;
+}
 CUSTOM_CVAR(Float, gl_ssao_blur, 16.0f, 0)
 {
 	if (self < 0.1f) self = 0.1f;

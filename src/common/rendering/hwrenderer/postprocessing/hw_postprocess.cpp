@@ -765,6 +765,8 @@ void PPAmbientOcclusion::Render(PPRenderState *renderstate, float m5, int sceneW
 	ssaoUniforms.RadiusToScreen = aoRadius * 0.5f / tanHalfFovy * AmbientHeight;
 	ssaoUniforms.AOMultiplier = 1.0f / (1.0f - nDotVBias);
 	ssaoUniforms.AOStrength = aoStrength;
+	ssaoUniforms.MaxRadiusPixels = gl_ssao_maxradius * AmbientHeight;
+	ssaoUniforms.Padding1 = 0.0f;
 	ssaoUniforms.Scale = sceneScale;
 	ssaoUniforms.Offset = sceneOffset;
 

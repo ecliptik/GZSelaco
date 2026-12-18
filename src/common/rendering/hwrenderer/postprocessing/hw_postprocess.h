@@ -613,7 +613,8 @@ struct SSAOUniforms
 	float AOMultiplier;
 	float AOStrength;
 	int SampleIndex;
-	float Padding0, Padding1;
+	float MaxRadiusPixels;	// largest sampling radius on screen, in ambient texture pixels (0 = no limit)
+	float Padding1;
 	FVector2 Scale;
 	FVector2 Offset;
 
@@ -630,7 +631,7 @@ struct SSAOUniforms
 			{ "AOMultiplier", UniformType::Float, offsetof(SSAOUniforms, AOMultiplier) },
 			{ "AOStrength", UniformType::Float, offsetof(SSAOUniforms, AOStrength) },
 			{ "SampleIndex", UniformType::Int, offsetof(SSAOUniforms, SampleIndex) },
-			{ "Padding0", UniformType::Float, offsetof(SSAOUniforms, Padding0) },
+			{ "MaxRadiusPixels", UniformType::Float, offsetof(SSAOUniforms, MaxRadiusPixels) },
 			{ "Padding1", UniformType::Float, offsetof(SSAOUniforms, Padding1) },
 			{ "Scale", UniformType::Vec2, offsetof(SSAOUniforms, Scale) },
 			{ "Offset", UniformType::Vec2, offsetof(SSAOUniforms, Offset) },

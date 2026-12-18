@@ -88,6 +88,7 @@ float ComputeAO(vec3 viewPosition, vec3 viewNormal)
     vec4 rand = GetJitter();
 
 	float radiusPixels = RadiusToScreen / viewPosition.z;
+	if (MaxRadiusPixels > 0.0) radiusPixels = min(radiusPixels, MaxRadiusPixels);
 	float stepSizePixels = radiusPixels / (NUM_STEPS + 1.0);
 
 	const float directionAngleStep = 2.0 * PI / NUM_DIRECTIONS;
