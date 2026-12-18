@@ -41,6 +41,7 @@ public:
 	VkTextureImage Shadowmap;
 	VkTextureImage Lightmap;
 	std::vector<VkTextureImageView> LightmapSlices;
+	VkFormat LightmapSliceFormat = VK_FORMAT_B8G8R8A8_UNORM; // format of the LightmapSlices views
 	
 private:
 	void CreateNullTexture();

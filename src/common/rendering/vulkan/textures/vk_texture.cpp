@@ -222,12 +222,13 @@ void VkTextureManager::SetLightmap(IVector2 LMTextureSize, int LMTextureCount, c
 		.DebugName("VkRenderBuffers.LightmapView")
 		.Create(fb->device.get());
 
+	LightmapSliceFormat = LMCompressed ? VK_FORMAT_R8G8B8A8_UNORM : VK_FORMAT_B8G8R8A8_UNORM; // Uncompressed lightmaps seem to want BGRA for some reason?
 	for (int i = 0; i < LMTextureCount; i++)
 	{
 		VkTextureImageView slice;
 		slice.View = ImageViewBuilder()
 			.Type(VK_IMAGE_VIEW_TYPE_2D)
-			.Image(Lightmap.Image.get(), LMCompressed ? VK_FORMAT_R8G8B8A8_UNORM : VK_FORMAT_B8G8R8A8_UNORM, 1, 0, i, 0, 1) // Uncompressed lightmaps seem to want BGRA for some reason?
+			.Image(Lightmap.Image.get(), LightmapSliceFormat, 1, 0, i, 0, 1)
 			.DebugName("VkRenderBuffers.LightmapSlice")
 			.Create(fb->device.get());
 

@@ -1158,7 +1158,9 @@ void VulkanRenderDevice::RenderLightmapSlice(int slice, std::function<void(IntRe
 		.AddImage(lightmap, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, false)
 		.Execute(mCommands->GetDrawCommands());
 
-	mRenderState->SetRenderTarget(&texman->LightmapSlices[slice], nullptr, lightmap->Image->width, lightmap->Image->height, VK_FORMAT_B8G8R8A8_UNORM, VK_SAMPLE_COUNT_1_BIT);
+	// The render pass must use the slice view's format: compressed lightmaps have RGBA8 slices,
+	// and a BGRA8 pass on them is invalid (VUID-VkFramebufferCreateInfo-pAttachments-00880).
+	mRenderState->SetRenderTarget(&texman->LightmapSlices[slice], nullptr, lightmap->Image->width, lightmap->Image->height, texman->LightmapSliceFormat, VK_SAMPLE_COUNT_1_BIT);
 
 	IntRect bounds;
 	bounds.left = bounds.top = 0;
