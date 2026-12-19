@@ -174,14 +174,8 @@ CUSTOM_CVAR(Float, vid_scalefactor, 1.0, CVAR_ARCHIVE | CVAR_GLOBALCONFIG | CVAR
 
 static float dynres_scale = 1.0f;
 
-#ifdef __APPLE__
-// On by default on macOS, where heavy smoke can take an M1-class GPU from 100+ fps
-// to around 30 at native Retina resolution. With the 60 fps target it stays out
-// of the way in normal play.
-CVAR(Bool, vid_dynres, true, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
-#else
+// Off by default: it trades sharpness for frame rate, which is the player's call.
 CVAR(Bool, vid_dynres, false, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
-#endif
 CUSTOM_CVAR(Int, vid_dynres_fps, 60, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 {
 	if (self < 20) self = 20;
@@ -289,8 +283,9 @@ void R_UpdateDynamicResolution(bool active)
 
 	if (med > budget * 1.08 && blockedFor == 0 && dynres_scale > minscale)
 	{
-		// Pixel cost goes with the square of the scale.
-		float factor = (float)clamp(sqrt(budget / med), 0.7, 0.95);
+		// Pixel cost goes with the square of the scale. Each step removes at least
+		// 19% of the pixels, so its gain stands out from a load that is still rising.
+		float factor = (float)clamp(sqrt(budget / med), 0.7, 0.9);
 		float scale = max(minscale, floorf(dynres_scale * factor * 20.f) / 20.f);
 		if (scale < dynres_scale)
 		{
