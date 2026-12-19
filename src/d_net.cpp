@@ -1866,7 +1866,12 @@ static void TicStabilityEnd()
 {
 	using namespace std::chrono;
 	uint64_t stabilityendtime = duration_cast<microseconds>(steady_clock::now().time_since_epoch()).count();
-	stabilityticduration = min(stabilityendtime - stabilitystarttime, (uint64_t)1'000'000);
+	uint64_t duration = stabilityendtime - stabilitystarttime;
+	// A tic that took longer than a whole tic period was a one-off (a save, a
+	// level change, a script spike). Padding the following frames by that much
+	// would repeat the stall once more, so keep the previous measurement.
+	if (duration < 1'000'000 / TICRATE)
+		stabilityticduration = duration;
 }
 
 //
