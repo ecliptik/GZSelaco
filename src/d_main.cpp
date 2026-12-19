@@ -57,6 +57,7 @@
 #include "menu.h"
 #include "doommenu.h"
 #include "c_console.h"
+#include "r_videoscale.h"
 #include "c_dispatch.h"
 #include "i_sound.h"
 #include "i_video.h"
@@ -942,6 +943,9 @@ void D_Display ()
 	if (!screen->CanDisplay(AppActive)) {
 		return;
 	}
+
+	// Judge only gameplay frames: no menu, console, pause or wipe.
+	R_UpdateDynamicResolution(gamestate == GS_LEVEL && wipegamestate == gamestate && !paused && menuactive == MENU_Off && ConsoleState == c_up);
 
 	cycle_t cycles;
 	

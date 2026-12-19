@@ -37,4 +37,6 @@ bool ViewportLinearScale();
 int ViewportScaledWidth(int width, int height);
 int ViewportScaledHeight(int width, int height);
 float ViewportPixelAspect();
+// Call once per frame; active = a gameplay frame worth judging.
+void R_UpdateDynamicResolution(bool active);
 #endif //__VIDEOSCALE_H__

@@ -31,6 +31,8 @@
 */
 
 #include <math.h>
+#include <algorithm>
+#include <string.h>
 #include "c_dispatch.h"
 #include "c_cvars.h"
 #include "v_video.h"
@@ -41,6 +43,7 @@
 #include "i_interface.h"
 #include "printf.h"
 #include "version.h"
+#include "i_time.h"
 
 #define NUMSCALEMODES countof(vScaleTable)
 extern bool setsizeneeded;
@@ -155,6 +158,170 @@ CUSTOM_CVAR(Float, vid_scalefactor, 1.0, CVAR_ARCHIVE | CVAR_GLOBALCONFIG | CVAR
 		R_ShowCurrentScaling();
 }
 
+//==========================================================================
+//
+// Dynamic resolution
+//
+// Lowers the render scale, on top of vid_scalefactor, while frames take
+// longer than the target, and raises it again once there is room. Meant for
+// GPU-heavy moments such as a room filling with smoke. A scale change costs
+// one slower frame (the render targets are recreated), so changes are
+// rate-limited. If a step down does not make frames faster, the frame time is
+// not set by the pixel count (the CPU or the playsim is the limit): the step
+// is undone and the controller waits before trying again.
+//
+//==========================================================================
+
+static float dynres_scale = 1.0f;
+
+#ifdef __APPLE__
+// On by default on macOS, where heavy smoke can take an M1-class GPU from 100+ fps
+// to around 30 at native Retina resolution. With the 60 fps target it stays out
+// of the way in normal play.
+CVAR(Bool, vid_dynres, true, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
+#else
+CVAR(Bool, vid_dynres, false, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
+#endif
+CUSTOM_CVAR(Int, vid_dynres_fps, 60, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
+{
+	if (self < 20) self = 20;
+	else if (self > 500) self = 500;
+}
+CUSTOM_CVAR(Float, vid_dynres_min, 0.5f, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
+{
+	if (self < 0.25f) self = 0.25f;
+	else if (self > 1.0f) self = 1.0f;
+}
+CVAR(Bool, vid_dynres_verbose, false, 0)
+
+static void SetDynResScale(float scale, const char *why, double avgms)
+{
+	if (scale == dynres_scale)
+		return;
+	if (vid_dynres_verbose)
+		Printf("dynres: %.2f -> %.2f (%s, frame %.1f ms)\n", dynres_scale, scale, why, avgms);
+	dynres_scale = scale;
+	setsizeneeded = true;
+}
+
+// Recent frame times. Decisions use their median, so single spikes (a save,
+// a shader compile, the frame that recreates the render targets after a scale
+// change) cannot trigger a change.
+static float dynres_frames[48];
+static int dynres_count = 0, dynres_next = 0, dynres_skip = 0;
+
+static void DynResResetWindow(int skip)
+{
+	dynres_count = 0;
+	dynres_next = 0;
+	dynres_skip = skip;
+}
+
+static double DynResMedian()
+{
+	float sorted[countof(dynres_frames)];
+	memcpy(sorted, dynres_frames, dynres_count * sizeof(float));
+	std::nth_element(sorted, sorted + dynres_count / 2, sorted + dynres_count);
+	return sorted[dynres_count / 2];
+}
+
+void R_UpdateDynamicResolution(bool active)
+{
+	// All timing is in milliseconds of gameplay so the behaviour does not depend on the frame rate.
+	static uint64_t lastNs = 0;
+	static double sinceChange = 0, underFor = 0, blockedFor = 0;
+	static double backoff = 4000;
+	static double medBeforeStep = 0;
+	static float scaleBeforeStep = 1.0f;
+	static bool checking = false;
+
+	uint64_t now = I_nsTime();
+	double ms = lastNs ? (now - lastNs) / 1e6 : 0;
+	lastNs = now;
+
+	if (!vid_dynres)
+	{
+		SetDynResScale(1.0f, "off", 0);
+		DynResResetWindow(0);
+		checking = false; blockedFor = 0; backoff = 4000;
+		return;
+	}
+	// Only judge gameplay frames; menus, wipes and loads say nothing about the scene.
+	if (!active || ms <= 0 || ms > 250)
+	{
+		DynResResetWindow(3);
+		sinceChange = 0; underFor = 0; checking = false;
+		return;
+	}
+
+	sinceChange += ms;
+	blockedFor = max(0.0, blockedFor - ms);
+	if (dynres_skip > 0)
+	{
+		dynres_skip--;
+		return;
+	}
+	dynres_frames[dynres_next] = (float)ms;
+	dynres_next = (dynres_next + 1) % countof(dynres_frames);
+	if (dynres_count < (int)countof(dynres_frames)) dynres_count++;
+	if (dynres_count < 16)
+		return;
+
+	const double med = DynResMedian();
+	const double budget = 1000.0 / vid_dynres_fps;
+	const float minscale = vid_dynres_min;
+
+	// Did the last step down help? If not, undo it and back off, longer each time it keeps failing.
+	if (checking)
+	{
+		checking = false;
+		if (med > medBeforeStep * 0.93)
+		{
+			SetDynResScale(scaleBeforeStep, "no gain, not GPU-bound", med);
+			DynResResetWindow(3);
+			blockedFor = backoff;
+			backoff = min(backoff * 2, 32000.0);
+			sinceChange = 0;
+			return;
+		}
+		backoff = 4000;
+	}
+
+	if (med > budget * 1.08 && blockedFor == 0 && dynres_scale > minscale)
+	{
+		// Pixel cost goes with the square of the scale.
+		float factor = (float)clamp(sqrt(budget / med), 0.7, 0.95);
+		float scale = max(minscale, floorf(dynres_scale * factor * 20.f) / 20.f);
+		if (scale < dynres_scale)
+		{
+			scaleBeforeStep = dynres_scale;
+			medBeforeStep = med;
+			SetDynResScale(scale, "over budget", med);
+			DynResResetWindow(3);
+			sinceChange = 0;
+			underFor = 0;
+			checking = true;
+		}
+		return;
+	}
+
+	if (dynres_scale < 1.0f && med < budget * 0.72)
+	{
+		underFor += ms;
+		if (underFor >= 1500 && sinceChange >= 1000)
+		{
+			SetDynResScale(min(1.0f, dynres_scale + 0.1f), "room to spare", med);
+			DynResResetWindow(3);
+			sinceChange = 0;
+			underFor = 0;
+		}
+	}
+	else
+	{
+		underFor = 0;
+	}
+}
+
 CUSTOM_CVAR(Int, vid_scalemode, 0, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 {
 	setsizeneeded = true;
@@ -179,7 +346,8 @@ bool ViewportLinearScale()
 	if ((ViewportScaledWidth(x,y) > (x * aspectmult)) || (ViewportScaledHeight(x,y) > (y * aspectmult)))
 		return true;
 
-	return vid_scale_linear;
+	// A dynamic resolution step down is meant to be barely noticeable; nearest-neighbour upscaling would make it blocky.
+	return vid_scale_linear || dynres_scale < 1.0f;
 }
 
 int ViewportScaledWidth(int width, int height)
@@ -192,7 +360,7 @@ int ViewportScaledWidth(int width, int height)
 		width = ((float)width/height > ActiveRatio(width, height)) ? (int)(height * ActiveRatio(width, height)) : width;
 		height = ((float)width/height < ActiveRatio(width, height)) ? (int)(width / ActiveRatio(width, height)) : height;
 	}
-	return (int)max((int32_t)min_width, (int32_t)(vid_scalefactor * vScaleTable[vid_scalemode].GetScaledWidth(width, height)));
+	return (int)max((int32_t)min_width, (int32_t)(vid_scalefactor * dynres_scale * vScaleTable[vid_scalemode].GetScaledWidth(width, height)));
 }
 
 int ViewportScaledHeight(int width, int height)
@@ -204,7 +372,7 @@ int ViewportScaledHeight(int width, int height)
 		height = ((float)width/height < ActiveRatio(width, height)) ? (int)(width / ActiveRatio(width, height)) : height;
 		width = ((float)width/height > ActiveRatio(width, height)) ? (int)(height * ActiveRatio(width, height)) : width;
 	}
-	return (int)max((int32_t)min_height, (int32_t)(vid_scalefactor * vScaleTable[vid_scalemode].GetScaledHeight(width, height)));
+	return (int)max((int32_t)min_height, (int32_t)(vid_scalefactor * dynres_scale * vScaleTable[vid_scalemode].GetScaledHeight(width, height)));
 }
 
 float ViewportPixelAspect()
