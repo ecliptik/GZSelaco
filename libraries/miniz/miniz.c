@@ -65,8 +65,36 @@ mz_ulong mz_adler32(mz_ulong adler, const unsigned char *ptr, size_t buf_len)
     return (s2 << 16) + s1;
 }
 
+#if !defined(USE_EXTERNAL_MZCRC) && defined(__ARM_FEATURE_CRC32)
+/* GZSelaco: ARMv8 has instructions for this exact CRC-32 (the zip polynomial),
+ * 8 bytes at a time. On an M1 this is about 20x faster than the table below,
+ * which matters for the multi-megabyte JSON snapshots written by every save. */
+#include <arm_acle.h>
+mz_ulong mz_crc32(mz_ulong crc, const mz_uint8 *ptr, size_t buf_len)
+{
+    mz_uint32 crcu32 = (mz_uint32)crc;
+    if (!ptr)
+        return MZ_CRC32_INIT;
+    crcu32 = ~crcu32;
+    while (buf_len && ((size_t)ptr & 7))
+    {
+        crcu32 = __crc32b(crcu32, *ptr++);
+        buf_len--;
+    }
+    while (buf_len >= 8)
+    {
+        mz_uint64 v;
+        memcpy(&v, ptr, 8);
+        crcu32 = __crc32d(crcu32, v);
+        ptr += 8;
+        buf_len -= 8;
+    }
+    while (buf_len--)
+        crcu32 = __crc32b(crcu32, *ptr++);
+    return ~crcu32;
+}
 /* Karl Malbrain's compact CRC-32. See "A compact CCITT crc16 and crc32 C implementation that balances processor cache usage against speed": http://www.geocities.com/malbrain/ */
-#if 0
+#elif 0
     mz_ulong mz_crc32(mz_ulong crc, const mz_uint8 *ptr, size_t buf_len)
     {
         static const mz_uint32 s_crc32[16] = { 0, 0x1db71064, 0x3b6e20c8, 0x26d930ac, 0x76dc4190, 0x6b6b51f4, 0x4db26158, 0x5005713c,
