@@ -6,21 +6,24 @@ This is an unofficial native macOS arm64 port of [GZSelaco](https://github.com/T
 
 ## What it adds
 
-- Builds and runs natively on Apple Silicon (arm64) with the SDL backend. Savegames and settings go in the usual macOS places.
-- Fixes a startup hang. The texture-loading thread and the main thread deadlocked while creating the GL context.
-- Renders at the Retina panel's native resolution instead of at half resolution scaled up. The mouse is mapped to match.
+**Native on Apple Silicon**
+- Runs natively on arm64 Macs with the SDL backend, no Rosetta or translation layer. Savegames and settings go in the usual macOS places.
+- Renders at the Retina panel's full native resolution, with the mouse mapped to match.
 - Native macOS fullscreen, with no menu bar or title strip over the game.
-- Vulkan through MoltenVK, including HDR output (the "Enable HDR (Experimental)" video setting). Without this the engine fell back to OpenGL 4.1, which has no HDR.
-- Fixes the magenta start screen. Metal doesn't clear new render targets, and leftover NaNs showed through.
-- Fixes a Vulkan swapchain semaphore reuse that the validation layers flagged.
-- Makes OpenGL usable. Apple's OpenGL stops at 4.1 and can't read BC7 textures, the format of most of Selaco's art, so the menu, sprites and many walls drew black. They are now decoded on the CPU in the texture-loading thread. Vulkan is still the faster renderer on a Mac.
-- Lets the GPU finish a frame while the game logic runs, instead of waiting for it after every frame. That gave about 20% more fps on an M1 Max (`vk_deferframewait`, on by default on macOS).
-- Caps how far SSAO samples reach on screen (`gl_ssao_maxradius`, 0.1 of the screen height by default on macOS). Up close the uncapped samples thrashed the texture cache: the SSAO pass went from 3.3-4.5 ms to 1.2 ms, about 77 to 93 fps on an M1 Max. Set it to 0 for the stock look.
-- Has MoltenVK encode each Metal command buffer when it is recorded instead of all at submit time, so the GPU starts sooner: about 93 to 100 fps on an M1 Max.
-- Keeps two frames in flight on Vulkan, so the CPU records the next frame while the GPU draws the current one (`vk_framesinflight`, 2 by default on macOS; set it to 1 and restart for the old behaviour). About 9% more fps on an M1 Max at native resolution.
-- Optional dynamic resolution, off by default. Turn it on with `vid_dynres 1` in the console. When frames fall below a target (`vid_dynres_fps`, 60 by default), mostly in heavy explosion smoke, the render scale drops for a moment (not below `vid_dynres_min`, 0.5) and comes back once there is room. It judges the median of recent frames and backs off when a lower scale doesn't help. In heavy smoke on an M1 Max with a 90 fps target, it took frames from 15 to 10 ms at 80% scale.
-- Shorter save stalls: one hitch of about 90 ms instead of two of about 210 and 120 ms on an M1 Max. The level snapshot and thumbnail use lighter compression, the zip checksum uses the ARM CRC instructions, and `r_ticstability` no longer repeats a long tic's stall on the next frame.
-- Bundles OpenAL Soft, libsndfile, mpg123 and the Vulkan loader into the app after each build, so sound, music and Vulkan work from a clean build.
+- Sound, music and Vulkan work out of the box: OpenAL Soft, libsndfile, mpg123 and the Vulkan loader are bundled into the app at build time.
+
+**Vulkan and HDR through Metal**
+- Vulkan through MoltenVK, the fast renderer on a Mac, including HDR output (the "Enable HDR (Experimental)" video setting).
+- OpenGL works too, as a fallback: Selaco's BC7 textures, which Apple's OpenGL 4.1 can't read, are decoded on the CPU in the background.
+
+**Tuned for Apple GPUs.** On an M1 Max at native resolution the frame rate went from about 65 to about 110 fps in a standing test, and about 120-140 fps in normal play, with the same settings:
+- The CPU prepares the next frame while the GPU draws the current one: two frames in flight (`vk_framesinflight`, 2 by default on macOS) and no wait for the GPU after every frame (`vk_deferframewait`).
+- Metal command buffers are encoded as they are recorded, so the GPU starts sooner.
+- SSAO samples have a capped reach on screen (`gl_ssao_maxradius`, 0.1 of the screen height by default on macOS), which keeps the pass inside the GPU's cache: 1.2 ms instead of 3.3-4.5 ms. Set it to 0 for the stock look.
+
+**Smoother play**
+- Shorter save stalls: about 90 ms instead of two hitches of about 210 and 120 ms. Saves use lighter compression and the ARM CRC instructions.
+- Optional dynamic resolution, off by default (`vid_dynres 1` in the console). When frames fall below a target (`vid_dynres_fps`, 60 by default), mostly in heavy explosion smoke, the render scale drops for a moment (not below `vid_dynres_min`, 0.5) and comes back once there is room. In heavy smoke with a 90 fps target, frames went from 15 to 10 ms at 80% scale.
 
 ## You need your own copy of Selaco
 
