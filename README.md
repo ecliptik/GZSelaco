@@ -16,7 +16,15 @@ This is an unofficial native macOS arm64 port of [GZSelaco](https://github.com/T
 - Vulkan through MoltenVK, the fast renderer on a Mac, including HDR output (the "Enable HDR (Experimental)" video setting).
 - OpenGL works too, as a fallback: Selaco's BC7 textures, which Apple's OpenGL 4.1 can't read, are decoded on the CPU in the background.
 
-**Tuned for Apple GPUs.** On an M1 Max at native resolution the frame rate went from about 65 to about 110 fps in a standing test, and about 120-140 fps in normal play, with the same settings:
+**Tuned for Apple GPUs.** Measured on an M1 Max MacBook Pro at the panel's native 3456x2168, with the same quality settings throughout:
+
+| | Before this port's tuning | Now |
+|---|---|---|
+| Normal play | about 65 fps | held at the display's 120 Hz with vsync: about 115 frames a second reach the screen, evenly paced |
+| Standing test, vsync off | about 65 fps | about 110 fps |
+| Heavy explosion smoke | about 30 fps, seen in play | about 70 fps in a summoned worst case; about 100 fps with dynamic resolution and a 90 fps target |
+
+What changed:
 - The CPU prepares the next frame while the GPU draws the current one: two frames in flight (`vk_framesinflight`, 2 by default on macOS) and no wait for the GPU after every frame (`vk_deferframewait`).
 - Metal command buffers are encoded as they are recorded, so the GPU starts sooner.
 - Smoke and other translucent sprites blend into one render target instead of three.
