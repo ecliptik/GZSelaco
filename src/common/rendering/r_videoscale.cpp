@@ -168,7 +168,8 @@ CUSTOM_CVAR(Float, vid_scalefactor, 1.0, CVAR_ARCHIVE | CVAR_GLOBALCONFIG | CVAR
 // one slower frame (the render targets are recreated), so changes are
 // rate-limited. If a step down does not make frames faster, the frame time is
 // not set by the pixel count (the CPU or the playsim is the limit): the step
-// is undone and the controller waits before trying again.
+// is undone and the controller waits before trying again. A step during
+// which frames got much slower is kept: the load was still rising.
 //
 //==========================================================================
 
@@ -269,7 +270,13 @@ void R_UpdateDynamicResolution(bool active)
 	if (checking)
 	{
 		checking = false;
-		if (med > medBeforeStep * 0.93)
+		if (med > medBeforeStep * 1.15)
+		{
+			// Frames got much slower, so the load is still rising (smoke filling the
+			// room) and this step cannot be judged. Keep it; the next step is judged
+			// on its own.
+		}
+		else if (med > medBeforeStep * 0.93)
 		{
 			SetDynResScale(scaleBeforeStep, "no gain, not GPU-bound", med);
 			DynResResetWindow(3);
@@ -278,7 +285,7 @@ void R_UpdateDynamicResolution(bool active)
 			sinceChange = 0;
 			return;
 		}
-		backoff = 1000;
+		else backoff = 1000;
 	}
 
 	if (med > budget * 1.08 && blockedFor == 0 && dynres_scale > minscale)
