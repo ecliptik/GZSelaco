@@ -52,8 +52,9 @@ enum ESSType
 // The passed file should be a newly created file.
 // This function writes the PNG signature and the IHDR, gAMA, PLTE, and IDAT
 // chunks.
+// level is the deflate level; -1 uses the png_level cvar.
 bool M_CreatePNG (FileWriter *file, const uint8_t *buffer, const PalEntry *pal,
-				  ESSType color_type, int width, int height, int pitch, float gamma);
+				  ESSType color_type, int width, int height, int pitch, float gamma, int level = -1);
 
 // Creates a grayscale 1x1 PNG file. Used for savegames without savepics.
 bool M_CreateDummyPNG (FileWriter *file);
@@ -67,7 +68,7 @@ bool M_AppendPNGText (FileWriter *file, const char *keyword, const char *text);
 // Appends the IEND chunk to a PNG file.
 bool M_FinishPNG (FileWriter *file);
 
-bool M_SaveBitmap(const uint8_t *from, ESSType color_type, int width, int height, int pitch, FileWriter *file);
+bool M_SaveBitmap(const uint8_t *from, ESSType color_type, int width, int height, int pitch, FileWriter *file, int level = -1);
 
 // PNG Reading --------------------------------------------------------------
 

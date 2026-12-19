@@ -135,7 +135,7 @@ const float png_gamma = 0;
 //==========================================================================
 
 bool M_CreatePNG (FileWriter *file, const uint8_t *buffer, const PalEntry *palette,
-				  ESSType color_type, int width, int height, int pitch, float gamma)
+				  ESSType color_type, int width, int height, int pitch, float gamma, int level)
 {
 	uint8_t work[8 +				// signature
 			  12+2*4+5 +		// IHDR
@@ -177,7 +177,7 @@ bool M_CreatePNG (FileWriter *file, const uint8_t *buffer, const PalEntry *palet
 	if (file->Write (work, work_len) != work_len)
 		return false;
 
-	return M_SaveBitmap (buffer, color_type, width, height, pitch, file);
+	return M_SaveBitmap (buffer, color_type, width, height, pitch, file, level);
 }
 
 //==========================================================================
@@ -904,7 +904,7 @@ static int SelectFilter(Byte **row, Byte *prior, int width)
 //
 //==========================================================================
 
-bool M_SaveBitmap(const uint8_t *from, ESSType color_type, int width, int height, int pitch, FileWriter *file)
+bool M_SaveBitmap(const uint8_t *from, ESSType color_type, int width, int height, int pitch, FileWriter *file, int level)
 {
 	TArray<Byte> temprow_storage;
 
@@ -936,7 +936,7 @@ bool M_SaveBitmap(const uint8_t *from, ESSType color_type, int width, int height
 	stream.avail_in = 0;
 	stream.zalloc = Z_NULL;
 	stream.zfree = Z_NULL;
-	err = deflateInit (&stream, png_level);
+	err = deflateInit (&stream, level >= 0 ? level : (int)png_level);
 
 	if (err != Z_OK)
 	{
