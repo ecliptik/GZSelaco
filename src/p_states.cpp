@@ -33,6 +33,7 @@
 **
 **
 */
+#include <algorithm>
 #include "actor.h"
 #include "cmdlib.h"
 #include "c_dispatch.h"
@@ -97,7 +98,7 @@ DEFINE_ACTION_FUNCTION(FState, GetSpriteTexture)
 //
 //==========================================================================
 
-PClassActor *FState::StaticFindStateOwner (const FState *state)
+static PClassActor *FindStateOwnerLinear(const FState *state)
 {
 	for (unsigned int i = 0; i < PClassActor::AllActorClasses.Size(); ++i)
 	{
@@ -109,6 +110,71 @@ PClassActor *FState::StaticFindStateOwner (const FState *state)
 	}
 
 	return NULL;
+}
+
+// Savegames look up the owner of every state pointer they write, and a linear
+// search over thousands of actor classes made that a noticeable part of each
+// save. This keeps the classes' state ranges sorted for a binary search. A miss
+// falls back to the linear search and rebuilds the table next time, so classes
+// whose states are assigned later are still found.
+struct FStateOwnerRange
+{
+	const FState *begin;
+	const FState *end;
+	PClassActor *owner;
+};
+
+static TArray<FStateOwnerRange> StateOwnerRanges;
+static unsigned StateOwnerRangesClassCount = ~0u;
+static bool StateOwnerRangesValid = false;
+
+static void BuildStateOwnerRanges()
+{
+	StateOwnerRanges.Clear();
+	StateOwnerRangesClassCount = PClassActor::AllActorClasses.Size();
+	for (auto info : PClassActor::AllActorClasses)
+	{
+		auto ai = info->ActorInfo();
+		if (ai != nullptr && ai->OwnedStates != nullptr && ai->NumOwnedStates > 0)
+			StateOwnerRanges.Push({ ai->OwnedStates, ai->OwnedStates + ai->NumOwnedStates, info });
+	}
+	std::sort(StateOwnerRanges.begin(), StateOwnerRanges.end(), [](const FStateOwnerRange &a, const FStateOwnerRange &b) { return a.begin < b.begin; });
+
+	// Overlapping ranges would make the answer depend on class order; leave those to the linear search.
+	StateOwnerRangesValid = true;
+	for (unsigned i = 1; i < StateOwnerRanges.Size(); i++)
+	{
+		if (StateOwnerRanges[i].begin < StateOwnerRanges[i - 1].end)
+		{
+			StateOwnerRangesValid = false;
+			break;
+		}
+	}
+}
+
+PClassActor *FState::StaticFindStateOwner (const FState *state)
+{
+	if (state == nullptr)
+		return FindStateOwnerLinear(state);
+
+	if (StateOwnerRangesClassCount != PClassActor::AllActorClasses.Size())
+		BuildStateOwnerRanges();
+
+	if (StateOwnerRangesValid)
+	{
+		auto it = std::upper_bound(StateOwnerRanges.begin(), StateOwnerRanges.end(), state, [](const FState *s, const FStateOwnerRange &r) { return s < r.begin; });
+		if (it != StateOwnerRanges.begin())
+		{
+			--it;
+			if (state < it->end)
+				return it->owner;
+		}
+	}
+
+	PClassActor *owner = FindStateOwnerLinear(state);
+	if (owner != nullptr)
+		StateOwnerRangesClassCount = ~0u; // the table is out of date
+	return owner;
 }
 
 //==========================================================================

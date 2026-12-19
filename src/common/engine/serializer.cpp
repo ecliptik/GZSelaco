@@ -789,7 +789,10 @@ FCompressedBuffer FSerializer::GetCompressedOutput()
 	stream.opaque = (voidpf)0;
 
 	// create output in zip-compatible form as required by FCompressedBuffer
-	err = deflateInit2(&stream, 8, Z_DEFLATED, -15, 9, Z_DEFAULT_STRATEGY);
+	// Level 3 instead of 8: on a Selaco level snapshot (8.4 MB of JSON) it is
+	// 2.4x faster (27 vs 66 ms on an M1 Max) for a 10% larger result, and
+	// this runs on the main thread for every save and level change.
+	err = deflateInit2(&stream, 3, Z_DEFLATED, -15, 9, Z_DEFAULT_STRATEGY);
 	if (err != Z_OK)
 	{
 		goto error;
