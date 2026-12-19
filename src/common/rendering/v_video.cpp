@@ -179,7 +179,15 @@ CVAR (Int, vid_defwidth, 640, CVAR_ARCHIVE|CVAR_GLOBALCONFIG)
 CVAR (Int, vid_defheight, 480, CVAR_ARCHIVE|CVAR_GLOBALCONFIG)
 CVAR (Bool, ticker, false, 0)
 
+// On by default on macOS. Without it, frames are rendered faster than the display shows
+// them: on an M1 Max's 120 Hz ProMotion panel about one in eight was dropped and others held
+// for two or three refreshes. With it, frames slower than the refresh still go out at
+// adaptive intervals on ProMotion instead of dropping to 60 fps.
+#ifdef __APPLE__
+CUSTOM_CVAR (Bool, vid_vsync, true, CVAR_ARCHIVE|CVAR_GLOBALCONFIG)
+#else
 CUSTOM_CVAR (Bool, vid_vsync, false, CVAR_ARCHIVE|CVAR_GLOBALCONFIG)
+#endif
 {
 	if (screen != NULL)
 	{
