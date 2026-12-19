@@ -19,9 +19,11 @@ This is an unofficial native macOS arm64 port of [GZSelaco](https://github.com/T
 **Tuned for Apple GPUs.** On an M1 Max at native resolution the frame rate went from about 65 to about 110 fps in a standing test, and about 120-140 fps in normal play, with the same settings:
 - The CPU prepares the next frame while the GPU draws the current one: two frames in flight (`vk_framesinflight`, 2 by default on macOS) and no wait for the GPU after every frame (`vk_deferframewait`).
 - Metal command buffers are encoded as they are recorded, so the GPU starts sooner.
+- Smoke and other translucent sprites blend into one render target instead of three.
 - SSAO samples have a capped reach on screen (`gl_ssao_maxradius`, 0.1 of the screen height by default on macOS), which keeps the pass inside the GPU's cache: 1.2 ms instead of 3.3-4.5 ms. Set it to 0 for the stock look.
 
 **Smoother play**
+- Vsync is on by default on macOS (`vid_vsync`). Without it the game rendered more frames than the display showed, so some were dropped and others held for two or three refreshes. On a ProMotion display, frames slower than 120 Hz still go out at adaptive intervals instead of dropping to 60 fps. Turn it off for a fixed-refresh external monitor if you prefer.
 - Shorter save stalls: about 90 ms instead of two hitches of about 210 and 120 ms. Saves use lighter compression and the ARM CRC instructions.
 - Optional dynamic resolution, off by default (`vid_dynres 1` in the console). When frames fall below a target (`vid_dynres_fps`, 60 by default), mostly in heavy explosion smoke, the render scale drops for a moment (not below `vid_dynres_min`, 0.5) and comes back once there is room. In heavy smoke with a 90 fps target, frames went from 15 to 10 ms at 80% scale.
 
