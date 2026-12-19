@@ -16,6 +16,10 @@ This is an unofficial native macOS arm64 port of [GZSelaco](https://github.com/T
 - Makes OpenGL usable. Apple's OpenGL stops at 4.1 and can't read BC7 textures, the format of most of Selaco's art, so the menu, sprites and many walls drew black. They are now decoded on the CPU in the texture-loading thread. Vulkan is still the faster renderer on a Mac.
 - Lets the GPU finish a frame while the game logic runs, instead of waiting for it after every frame. That gave about 20% more fps on an M1 Max (`vk_deferframewait`, on by default on macOS).
 - Caps how far SSAO samples reach on screen (`gl_ssao_maxradius`, 0.1 of the screen height by default on macOS). Up close the uncapped samples thrashed the texture cache: the SSAO pass went from 3.3-4.5 ms to 1.2 ms, about 77 to 93 fps on an M1 Max. Set it to 0 for the stock look.
+- Has MoltenVK encode each Metal command buffer when it is recorded instead of all at submit time, so the GPU starts sooner: about 93 to 100 fps on an M1 Max.
+- Optionally keeps two frames in flight on Vulkan, so the CPU records the next frame while the GPU draws the current one (`vk_framesinflight 2`, takes effect after a restart; off by default for now). About 9% more fps on an M1 Max at native resolution.
+- Dynamic resolution (`vid_dynres`, on by default on macOS): when frames fall below the target (`vid_dynres_fps`, 60 by default), mostly in heavy explosion smoke, the render scale drops for a moment (not below `vid_dynres_min`, 0.5) and comes back once there is room. It judges the median of recent frames and backs off when a lower scale doesn't help.
+- Shorter save stalls: one hitch of about 90 ms instead of two of about 210 and 120 ms on an M1 Max. The level snapshot and thumbnail use lighter compression, the zip checksum uses the ARM CRC instructions, and `r_ticstability` no longer repeats a long tic's stall on the next frame.
 - Bundles OpenAL Soft, libsndfile, mpg123 and the Vulkan loader into the app after each build, so sound, music and Vulkan work from a clean build.
 
 ## You need your own copy of Selaco
