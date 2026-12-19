@@ -224,7 +224,7 @@ void R_UpdateDynamicResolution(bool active)
 	// All timing is in milliseconds of gameplay so the behaviour does not depend on the frame rate.
 	static uint64_t lastNs = 0;
 	static double sinceChange = 0, underFor = 0, blockedFor = 0;
-	static double backoff = 4000;
+	static double backoff = 1000;
 	static double medBeforeStep = 0;
 	static float scaleBeforeStep = 1.0f;
 	static bool checking = false;
@@ -237,7 +237,7 @@ void R_UpdateDynamicResolution(bool active)
 	{
 		SetDynResScale(1.0f, "off", 0);
 		DynResResetWindow(0);
-		checking = false; blockedFor = 0; backoff = 4000;
+		checking = false; blockedFor = 0; backoff = 1000;
 		return;
 	}
 	// Only judge gameplay frames; menus, wipes and loads say nothing about the scene.
@@ -278,7 +278,7 @@ void R_UpdateDynamicResolution(bool active)
 			sinceChange = 0;
 			return;
 		}
-		backoff = 4000;
+		backoff = 1000;
 	}
 
 	if (med > budget * 1.08 && blockedFor == 0 && dynres_scale > minscale)
