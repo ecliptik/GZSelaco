@@ -251,7 +251,13 @@ CVAR(Bool, vk_deferframewait, false, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 // while the GPU still renders the last one, at the cost of a frame of input latency.
 // 1 waits for each frame before starting the next (see vk_deferframewait for when).
 // The per-frame buffers for 2 are only allocated if it is set when the renderer starts.
-CUSTOM_CVAR(Int, vk_framesinflight, 1, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
+// 2 by default on macOS, where it gave about 9% more fps on an M1 Max at native resolution.
+#ifdef __APPLE__
+#define VK_FRAMESINFLIGHT_DEFAULT 2
+#else
+#define VK_FRAMESINFLIGHT_DEFAULT 1
+#endif
+CUSTOM_CVAR(Int, vk_framesinflight, VK_FRAMESINFLIGHT_DEFAULT, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 {
 	if (self < 1) self = 1;
 	else if (self > VkCommandBufferManager::MaxFramesInFlight) self = VkCommandBufferManager::MaxFramesInFlight;
