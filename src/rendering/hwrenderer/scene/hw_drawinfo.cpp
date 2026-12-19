@@ -951,6 +951,16 @@ void HWDrawInfo::DrawScene(int drawmode, bool drawpsprites)
 	recursion++;
 	portalState.EndFrame(this, RenderState);
 	recursion--;
+
+	// Only SSAO reads the fog and normal buffers, and the main view's SSAO and the portals'
+	// are done by now. Draw the translucent pass into the colour buffer alone: smoke and
+	// other large sprites then blend into one target instead of three, which on a tile-based
+	// GPU also saves loading and storing the two others. The image is the same.
+	if (drawmode == DM_MAINVIEW && RenderState.GetPassType() == GBUFFER_PASS)
+	{
+		RenderState.SetPassType(NORMAL_PASS);
+		RenderState.EnableDrawBuffers(1);
+	}
 	RenderTranslucent(RenderState);
 }
 
