@@ -35,25 +35,25 @@ struct TouchButton
 {
 	const char *label;
 	const char *command;	// "+cmd" sends -cmd on release; KEY_ESCAPE if null
-	float x, y;				// centre, as fractions of width and height
-	float size;				// side, as a fraction of height
+	float radius;			// as a fraction of screen height
+	bool primary;			// the thumb arc around FIRE; the rest sit along the top
 };
 
 // Commands are Selaco's own (KEYCONF): +usereload is the gamepad's use/reload,
 // +DashMode, meleeButton, useGadget and usemeds are its aliases.
 const TouchButton Buttons[] =
 {
-	{ "MENU",   nullptr,       0.05f, 0.10f, 0.11f },
-	{ "WPN",    "weapnext",    0.70f, 0.10f, 0.11f },
-	{ "GADGET", "useGadget",   0.79f, 0.10f, 0.11f },
-	{ "MEDS",   "usemeds",     0.88f, 0.10f, 0.11f },
-	{ "MELEE",  "meleeButton", 0.62f, 0.40f, 0.12f },
-	{ "DASH",   "+DashMode",   0.62f, 0.64f, 0.12f },
-	{ "USE",    "+usereload",  0.77f, 0.42f, 0.13f },
-	{ "JUMP",   "+jump",       0.90f, 0.36f, 0.14f },
-	{ "CROUCH", "+crouch",     0.93f, 0.58f, 0.11f },
-	{ "ALT",    "+altattack",  0.71f, 0.80f, 0.14f },
-	{ "FIRE",   "+attack",     0.85f, 0.76f, 0.20f },
+	{ "FIRE",   "+attack",     0.110f, true  },
+	{ "ALT",    "+altattack",  0.068f, true  },
+	{ "USE",    "+usereload",  0.068f, true  },
+	{ "JUMP",   "+jump",       0.068f, true  },
+	{ "CROUCH", "+crouch",     0.058f, true  },
+	{ "MENU",   nullptr,       0.050f, false },
+	{ "WPN",    "weapnext",    0.050f, false },
+	{ "MELEE",  "meleeButton", 0.050f, false },
+	{ "DASH",   "+DashMode",   0.050f, false },
+	{ "GADGET", "useGadget",   0.050f, false },
+	{ "MEDS",   "usemeds",     0.050f, false },
 };
 constexpr int NumButtons = sizeof(Buttons) / sizeof(Buttons[0]);
 
@@ -66,11 +66,47 @@ struct Finger
 	int button = -1;
 	float startX = 0, startY = 0;	// pixels
 	float x = 0, y = 0;				// pixels
+	uint32_t downTime = 0;
+	float travel = 0;				// pixels moved since touching down
 };
 
 constexpr int MaxFingers = 10;
 Finger Fingers[MaxFingers];
 bool ButtonHeld[NumButtons];
+float ButtonX[NumButtons], ButtonY[NumButtons];	// centres in pixels for the current layout
+int LayoutW = 0, LayoutH = 0;
+bool TapFirePending = false;	// a quick tap on the look side fires for one tic
+
+// FIRE sits low on the right; ALT, USE, JUMP and CROUCH fan around it within
+// reach of the right thumb. The secondary buttons run along the top: MENU on
+// the left, the others on the right.
+void Layout(int w, int h)
+{
+	if (w == LayoutW && h == LayoutH) return;
+	LayoutW = w; LayoutH = h;
+	const float fx = w - h * 0.27f, fy = h * 0.74f, arc = h * 0.235f;
+	const float angles[] = { 0, 185, 228, 272, 318 };	// degrees, from FIRE; 0 is unused
+	int top = 0;
+	for (int i = 0; i < NumButtons; i++)
+	{
+		if (i == 0) { ButtonX[i] = fx; ButtonY[i] = fy; }
+		else if (Buttons[i].primary)
+		{
+			float a = angles[i] * float(M_PI) / 180.f;
+			ButtonX[i] = fx + arc * cosf(a);
+			ButtonY[i] = fy + arc * sinf(a);
+		}
+		else if (Buttons[i].command == nullptr)
+		{
+			ButtonX[i] = h * 0.12f; ButtonY[i] = h * 0.09f;
+		}
+		else
+		{
+			ButtonX[i] = w - h * 0.16f - top * h * 0.125f; ButtonY[i] = h * 0.09f;
+			top++;
+		}
+	}
+}
 bool WasGui = true;
 
 void DrawableSize(int &w, int &h)
@@ -86,14 +122,16 @@ float StickRadius(int h) { return h * 0.13f; }
 
 int HitButton(float px, float py, int w, int h)
 {
+	Layout(w, h);
+	int best = -1;
+	float bestd = 1e9f;
 	for (int i = 0; i < NumButtons; i++)
 	{
-		const auto &b = Buttons[i];
-		float half = b.size * h * 0.5f * 1.15f;	// a little slack around each button
-		if (fabsf(px - b.x * w) <= half && fabsf(py - b.y * h) <= half)
-			return i;
+		float r = Buttons[i].radius * h * 1.2f;	// a little slack around each button
+		float dx = px - ButtonX[i], dy = py - ButtonY[i], d = dx * dx + dy * dy;
+		if (d <= r * r && d < bestd) { best = i; bestd = d; }
 	}
-	return -1;
+	return best;
 }
 
 void PressButton(int i, bool down)
@@ -170,6 +208,8 @@ void I_TouchEvent(const SDL_Event &sev)
 		if (f == nullptr) return;
 		f->startX = f->x = px;
 		f->startY = f->y = py;
+		f->downTime = SDL_GetTicks();
+		f->travel = 0;
 
 		if (GUICapture || !touch_controls)
 		{
@@ -206,6 +246,7 @@ void I_TouchEvent(const SDL_Event &sev)
 	if (sev.type == SDL_FINGERMOTION)
 	{
 		float dx = px - f->x, dy = py - f->y;
+		f->travel += fabsf(dx) + fabsf(dy);
 		f->x = px;
 		f->y = py;
 		switch (f->role)
@@ -224,7 +265,7 @@ void I_TouchEvent(const SDL_Event &sev)
 		{
 			// Sliding off a button lets it go; FIRE stays held while dragging so you can aim.
 			int b = HitButton(px, py, w, h);
-			if (b != f->button && strcmp(Buttons[f->button].label, "FIRE") != 0)
+			if (b != f->button && f->button != 0)
 			{
 				PressButton(f->button, false);
 				f->role = Role::None;
@@ -251,6 +292,14 @@ void I_TouchEvent(const SDL_Event &sev)
 	case Role::Button:
 		PressButton(f->button, false);
 		break;
+	case Role::Look:
+		// A quick tap that barely moved fires once.
+		if (SDL_GetTicks() - f->downTime < 220 && f->travel < h * 0.02f)
+		{
+			AddCommandString("+attack");
+			TapFirePending = true;
+		}
+		break;
 	default:
 		break;
 	}
@@ -259,6 +308,12 @@ void I_TouchEvent(const SDL_Event &sev)
 
 void I_TouchAddAxes(float axes[NUM_JOYAXIS])
 {
+	// Called once per tic: let go of a tap-fire from the previous tic.
+	if (TapFirePending && !ButtonHeld[0])
+	{
+		AddCommandString("-attack");
+		TapFirePending = false;
+	}
 	if (GUICapture || !touch_controls) return;
 	for (auto &f : Fingers)
 	{
@@ -276,6 +331,17 @@ void I_TouchAddAxes(float axes[NUM_JOYAXIS])
 	}
 }
 
+static void FillCircle(float cx, float cy, float r, PalEntry color, float alpha)
+{
+	const int step = max(2, int(r / 24));
+	for (float y = -r; y < r; y += step)
+	{
+		float mid = y + step * 0.5f;
+		float half = sqrtf(fmaxf(0.f, r * r - mid * mid));
+		Dim(twod, color, alpha, int(cx - half), int(cy + y), int(2 * half), step);
+	}
+}
+
 void I_DrawTouchControls()
 {
 	if (GUICapture || !touch_controls || twod == nullptr) return;
@@ -284,31 +350,31 @@ void I_DrawTouchControls()
 	const float alpha = touch_alpha;
 	const double textScale = h / 540.0;
 
+	int dw, dh;
+	DrawableSize(dw, dh);
+	Layout(dw, dh);
+	const float kx = float(w) / dw, ky = float(h) / dh;	// drawable pixels -> 2D canvas
+
 	for (int i = 0; i < NumButtons; i++)
 	{
 		const auto &b = Buttons[i];
-		int side = int(b.size * h);
-		int x = int(b.x * w) - side / 2, y = int(b.y * h) - side / 2;
-		Dim(twod, ButtonHeld[i] ? PalEntry(255, 200, 200, 255) : PalEntry(255, 20, 20, 30), ButtonHeld[i] ? alpha * 1.5f : alpha, x, y, side, side);
+		float r = b.radius * dh * ky, cx = ButtonX[i] * kx, cy = ButtonY[i] * ky;
+		FillCircle(cx, cy, r, ButtonHeld[i] ? PalEntry(255, 200, 210, 230) : PalEntry(255, 15, 18, 28), ButtonHeld[i] ? alpha * 1.6f : alpha);
 		FFont *font = NewSmallFont;
-		double tw = font->StringWidth(b.label) * textScale, th = font->GetHeight() * textScale;
-		DrawText(twod, font, CR_WHITE, b.x * w - tw / 2, b.y * h - th / 2, b.label,
-			DTA_ScaleX, textScale, DTA_ScaleY, textScale, DTA_Alpha, double(fminf(1.f, alpha * 2.5f)), TAG_DONE);
+		double ts = textScale * (b.primary ? 1.0 : 0.8);
+		double tw = font->StringWidth(b.label) * ts, th = font->GetHeight() * ts;
+		DrawText(twod, font, CR_WHITE, cx - tw / 2, cy - th / 2, b.label,
+			DTA_ScaleX, ts, DTA_ScaleY, ts, DTA_Alpha, double(fminf(1.f, alpha * 2.5f)), TAG_DONE);
 	}
 
 	for (auto &f : Fingers)
 	{
 		if (f.role != Role::Move) continue;
-		// The display's 2D size can differ from the drawable's pixels; map between them.
-		int dw, dh;
-		DrawableSize(dw, dh);
-		float kx = float(w) / dw, ky = float(h) / dh;
 		int r = int(StickRadius(dh) * ky);
 		int cx = int(f.startX * kx), cy = int(f.startY * ky);
-		Dim(twod, PalEntry(255, 20, 20, 30), alpha, cx - r, cy - r, 2 * r, 2 * r);
+		FillCircle(cx, cy, r, PalEntry(255, 15, 18, 28), alpha);
 		float sx = f.x - f.startX, sy = f.y - f.startY, len = sqrtf(sx * sx + sy * sy), maxl = StickRadius(dh);
 		if (len > maxl) { sx *= maxl / len; sy *= maxl / len; }
-		int k = r / 3;
-		Dim(twod, PalEntry(255, 220, 220, 230), alpha * 1.6f, int((f.startX + sx) * kx) - k, int((f.startY + sy) * ky) - k, 2 * k, 2 * k);
+		FillCircle((f.startX + sx) * kx, (f.startY + sy) * ky, r / 2.5f, PalEntry(255, 220, 225, 235), alpha * 1.6f);
 	}
 }
