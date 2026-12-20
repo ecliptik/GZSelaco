@@ -8,7 +8,7 @@ This is an unofficial native port of [GZSelaco](https://github.com/TheCockatrice
 
 ## Game assets
 
-No game data is included here. Get Selaco from its [Steam store page](https://store.steampowered.com/app/1592280/Selaco/) (more about the game is on the [official website](https://selacogame.com)). Steam has no Mac version, so copy `Selaco.ipk3` from the game folder of a Windows or Linux install, then:
+No game data is included here. Buy Selaco (it's amazing) from its [Steam store page](https://store.steampowered.com/app/1592280/Selaco/) (more about the game is on the [official website](https://selacogame.com)). Steam has no Mac version, so copy `Selaco.ipk3` from the game folder of a Windows or Linux install, then:
 
 - **Mac:** put it in `~/Documents/Selaco-EA/` or `~/Library/Application Support/Selaco-EA/`.
 - **iPhone:** put it in the app's `Selaco-EA` folder with the Files app, or with Finder when the phone is connected to a Mac.
