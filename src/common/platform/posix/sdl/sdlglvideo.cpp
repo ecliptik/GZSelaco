@@ -389,6 +389,12 @@ SDLVideo::SDLVideo ()
 			{
 				setenv("VK_DRIVER_FILES", icd.GetChars(), 0);
 				setenv("VK_ICD_FILENAMES", icd.GetChars(), 0);
+				// And make SDL use the bundled loader too: by its own search it picks
+				// up MoltenVK itself and hands it the loader's instance (a crash).
+				// SDL2 reads the variable; SDL3 (under sdl2-compat) copies the
+				// environment at startup, so it gets the same setting as a hint.
+				setenv("SDL_VULKAN_LIBRARY", "@executable_path/libvulkan.1.dylib", 0);
+				SDL_SetHint("SDL_VULKAN_LIBRARY", "@executable_path/libvulkan.1.dylib");
 			}
 		}
 #endif

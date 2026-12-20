@@ -15,7 +15,8 @@
 #   staples the app, then makes, signs, notarizes and staples Selaco.dmg.
 #
 # Needs tools/macos/local.env (git-ignored) with NOTARY_PROFILE=<a notarytool
-# keychain profile>; DEVID_IDENTITY defaults to the keychain's first
+# keychain profile> and optionally MAC_BUNDLE_ID (default org.selaco.gzselaco);
+# DEVID_IDENTITY defaults to the keychain's first
 # "Developer ID Application" certificate.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -113,6 +114,13 @@ for f in "$APP"/Contents/MacOS/* "$FW"/*; do
 	vtool -show-build "$f" | grep -q 'platform MACOS' || { echo "make-dist: $f is not a macOS binary" >&2; bad=1; }
 done
 [ $bad = 0 ] || exit 1
+
+# Its own name and identity, rather than GZDoom's.
+PB=/usr/libexec/PlistBuddy
+$PB -c "Set :CFBundleName Selaco" "$APP/Contents/Info.plist"
+$PB -c "Delete :CFBundleDisplayName" "$APP/Contents/Info.plist" 2>/dev/null || true
+$PB -c "Add :CFBundleDisplayName string Selaco" "$APP/Contents/Info.plist"
+$PB -c "Set :CFBundleIdentifier ${MAC_BUNDLE_ID:-org.selaco.gzselaco}" "$APP/Contents/Info.plist"
 
 # The app runs only where every library it carries does (Homebrew's bottles are
 # built for the Mac's own macOS version): say so in Info.plist.
