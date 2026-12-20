@@ -1,6 +1,6 @@
 # An unofficial port of GZSelaco for Apple silicon Macs, iPhone and iPad
 
-<p align="center"><a href="#game-assets">Game assets</a> · <a href="#on-the-mac">On the Mac</a> · <a href="#on-the-iphone-experimental">On the iPhone</a> · <a href="#performance">Performance</a> · <a href="#building-for-the-mac">Building for the Mac</a> · <a href="#building-for-iphone-and-ipad">Building for iPhone and iPad</a> · <a href="#changing-the-touch-controls">Touch controls</a> · <a href="#credits-and-license">Credits and license</a></p>
+<p align="center"><a href="#game-assets">Game assets</a> · <a href="#on-the-mac">On the Mac</a> · <a href="#on-the-iphone-experimental">On the iPhone</a> · <a href="#on-the-ipad-simulator-only">On the iPad</a> · <a href="#performance">Performance</a> · <a href="#building-for-the-mac">Building for the Mac</a> · <a href="#building-for-iphone-and-ipad">Building for iPhone and iPad</a> · <a href="#changing-the-touch-controls">Touch controls</a> · <a href="#credits-and-license">Credits and license</a></p>
 
 This is an unofficial native port of [GZSelaco](https://github.com/TheCockatrice/GZSelaco), the GZDoom-based engine that [Selaco](https://selacogame.com) by [Altered Orbit Studios](https://selacogame.com) runs on, for Apple silicon Macs, the iPhone and the iPad. It isn't made or supported by them. Please don't send them bug reports about it.
 
@@ -35,6 +35,14 @@ No game data is included here. Get Selaco from its [Steam store page](https://st
 - **Touch controls:** a move stick on the left half of the screen, gyro aiming, a FIRE button with the main actions around it (ALT, MELEE, USE, RELOAD, JUMP, DASH, THROW), and more along the top (MENU, CODEX for datapads, MEDS, CROUCH, LIGHT, WPN). In menus and the codex, a tap is a click and BACK in the top-left corner goes back. You can rearrange them; see [Changing the touch controls](#changing-the-touch-controls).
 - **Controllers:** SDL's game controller support should handle them, but none has been tested yet.
 - **Getting it:** there's no App Store or TestFlight build. You build it and install it with your own Apple developer signing; see [Building for iPhone and iPad](#building-for-iphone-and-ipad).
+
+## On the iPad (simulator only)
+
+![Selaco in the iPad simulator, an iPad Pro 11-inch, with the touch controls](docs/screenshots/ipad-simulator.jpg)
+
+- The same app as the iPhone version. It reaches the title menu and plays in Xcode's iPad simulator, but hasn't been tried on a real iPad yet.
+- On the iPad's wider screen, the row of buttons along the top closes up so it stays out of the move-stick half.
+- The simulator can't read Selaco's compressed textures, so they're decoded on the CPU there; real iPads and iPhones use them directly. See [tools/ios/README.md](tools/ios/README.md) for building and running it in the simulator.
 
 ## Performance
 
@@ -90,7 +98,7 @@ The app icon in the repository is the engine's own. To use Dawn and the SELACO l
 
 ## Building for iPhone and iPad
 
-The iOS build is a universal app, so the same build installs on an iPhone or an iPad. It's played on an iPhone 16; there's no real iPad test yet.
+The iOS build is a universal app, so the same build installs on an iPhone or an iPad. It's played on an iPhone 16, and runs in the iPad simulator; it hasn't been tried on a real iPad yet.
 
 You need:
 - A Mac with Xcode (run `sudo xcodebuild -runFirstLaunch` once), CMake, Ninja and git.
