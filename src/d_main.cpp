@@ -901,12 +901,14 @@ static void DrawRateStuff()
 
 #if defined(__APPLE__) && TARGET_OS_IPHONE
 void I_DrawTouchControls();
+void I_GyroFrame();
 #endif
 
 static void DrawOverlays()
 {
 	NetUpdate ();
 #if defined(__APPLE__) && TARGET_OS_IPHONE
+	I_GyroFrame();
 	I_DrawTouchControls();
 #endif
 	C_DrawConsole ();

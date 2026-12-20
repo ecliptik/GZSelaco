@@ -28,6 +28,14 @@ extern bool GUICapture;
 CVAR(Bool, touch_controls, true, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 CVAR(Float, touch_looksensitivity, 1.0f, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 CVAR(Float, touch_alpha, 0.35f, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
+// Gyro aiming: turning or tilting the phone turns the view, this many times the real angle.
+CVAR(Bool, touch_gyro, true, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
+CVAR(Float, touch_gyrosensitivity, 1.5f, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
+EXTERN_CVAR(Float, m_yaw)
+EXTERN_CVAR(Float, m_pitch)
+
+bool I_GyroEnable(bool on);
+bool I_GyroRead(double &x, double &y, double &z);
 
 namespace
 {
@@ -466,4 +474,41 @@ void I_DrawTouchControls()
 		if (len > maxl) { sx *= maxl / len; sy *= maxl / len; }
 		FillCircle((f.startX + sx) * kx, (f.startY + sy) * ky, r / 2.5f, PalEntry(255, 220, 225, 235), alpha * 1.6f);
 	}
+}
+
+// Called once a frame: turn the view by how far the phone turned since the
+// last frame. Holding the phone in landscape, turning it left or right is a
+// rotation about its portrait x axis, and tilting it up or down is about its
+// portrait y axis; which way is which depends on the landscape side.
+void I_GyroFrame()
+{
+	static uint64_t lastNs = 0;
+	static bool enabled = false;
+	const bool want = touch_gyro && !GUICapture;
+	if (want != enabled)
+	{
+		enabled = want && I_GyroEnable(true);
+		if (!want) I_GyroEnable(false);
+		lastNs = 0;
+	}
+	if (!enabled) return;
+
+	const uint64_t now = SDL_GetTicks64() * 1000000ull;
+	const double dt = lastNs ? (now - lastNs) / 1e9 : 0;
+	lastNs = now;
+	double rx, ry, rz;
+	if (dt <= 0 || dt > 0.1 || !I_GyroRead(rx, ry, rz)) return;
+
+	// SDL_ORIENTATION_LANDSCAPE: the device's right side is up, its top to the left.
+	const double side = SDL_GetDisplayOrientation(0) == SDL_ORIENTATION_LANDSCAPE_FLIPPED ? -1 : 1;
+	const double toUnits = 65536.0 / (2 * M_PI) * touch_gyrosensitivity * dt;	// radians -> view-angle units
+	const double yaw = -side * rx * toUnits;	// positive turns right
+	const double pitch = -side * ry * toUnits;	// positive looks up
+
+	// Sent as mouse motion, so menus, pause and the game's own input handlers apply.
+	event_t ev = {};
+	ev.type = EV_Mouse;
+	ev.x = float(yaw / (16.0 * (m_yaw != 0 ? (float)m_yaw : 1.f)));
+	ev.y = float(pitch / (16.0 * (m_pitch != 0 ? (float)m_pitch : 1.f)));
+	if (ev.x != 0 || ev.y != 0) D_PostEvent(&ev);
 }
