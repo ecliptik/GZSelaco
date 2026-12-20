@@ -55,6 +55,7 @@
 #include "vulkan/textures/vk_renderbuffers.h"
 #include "vulkan/textures/vk_samplers.h"
 #include "vulkan/textures/vk_hwtexture.h"
+#include "vulkan/textures/vk_bcdecode.h"
 #include "vulkan/textures/vk_texture.h"
 #include "vulkan/textures/vk_framebuffer.h"
 #include <zvulkan/vulkanswapchain.h>
@@ -310,7 +311,6 @@ static int TempUploadTexture(VkCommandBufferManager *cmd, VkHardwareTexture *tex
 		size_t mipSize = pixelDataSize, dataPos = 0;
 		const int startMip = allowQualityReduction ? min((int)gl_texture_quality, (int)numMipLevels - 1) : 0;
 		int mipCnt = 0, maxMips = mipmap ? numMipLevels - startMip : 1;
-		uint32_t blockSize = fmt == VK_FORMAT_BC1_RGB_UNORM_BLOCK ? 8 : 16;
 		int totalMipLevels = 0;
 
 		assert(indexed == false);
@@ -336,7 +336,7 @@ static int TempUploadTexture(VkCommandBufferManager *cmd, VkHardwareTexture *tex
 
 			mipWidth = std::max(1u, (mipWidth >> 1));
 			mipHeight = std::max(1u, (mipHeight >> 1));
-			mipSize = (size_t)std::max(1u, ((mipWidth + 3) / 4)) * std::max(1u, ((mipHeight + 3) / 4)) * blockSize;
+			mipSize = VkBCMipSize(fmt, mipWidth, mipHeight);
 		}
 
 		// Make sure the image is in the correct layout
@@ -438,6 +438,8 @@ bool VkTexLoadThread::loadResource(VkTexLoadIn &input, VkTexLoadOut &output) {
 			
 			mipmap = false;
 			fmt = (VkFormat)src->getVKFormat(); //VK_FORMAT_BC7_UNORM_BLOCK;
+			// Decoded to RGBA8 here, in the loader thread, if the device can't sample it
+			fmt = VkBCDecodeIfUnsupported(fmt, pixelData, pixelDataSize, totalSize, buffWidth, buffHeight, numMipLevels);
 
 			output.totalDataSize = totalSize;
 
@@ -851,7 +853,7 @@ void VulkanRenderDevice::UploadLoadedTextures(bool flush) {
 		if (!flush && bytesUploaded > 20971520) break;	// Limit to ~20mb per call unless flushing
 
 		bool gpuOnly = loaded.imgSource->IsGPUOnly();
-		VkFormat fmt = gpuOnly ? (VkFormat)loaded.imgSource->getVKFormat() : VK_FORMAT_B8G8R8A8_UNORM;
+		VkFormat fmt = gpuOnly ? VkBCUploadFormat((VkFormat)loaded.imgSource->getVKFormat()) : VK_FORMAT_B8G8R8A8_UNORM;
 
 		assert(loaded.pixels);
 
@@ -998,6 +1000,8 @@ void VulkanRenderDevice::InitializeState()
 	mMaxFramesInFlight = vk_framesinflight >= 2 ? 2 : 1;
 	if (mMaxFramesInFlight > 1)
 		Printf("Vulkan: up to %d frames in flight\n", mMaxFramesInFlight);
+
+	VkBCQuerySupport(device.get());
 
 	mSamplerManager.reset(new VkSamplerManager(this));
 	mTextureManager.reset(new VkTextureManager(this));

@@ -37,6 +37,7 @@
 #include "vulkan/renderer/vk_postprocess.h"
 #include "vulkan/shaders/vk_shader.h"
 #include "vk_hwtexture.h"
+#include "vk_bcdecode.h"
 #include "g_levellocals.h"
 
 VkHardwareTexture::VkHardwareTexture(VulkanRenderDevice* fb, int numchannels) : fb(fb)
@@ -181,10 +182,10 @@ void VkHardwareTexture::CreateImage(FTexture *tex, int translation, int flags)
 			}
 			
 			VkFormat fmt = (VkFormat)src->getVKFormat();
-			uint32_t blockSize = fmt == VK_FORMAT_BC1_RGB_UNORM_BLOCK ? 8 : 16;
 
-			// Read pixels
+			// Read pixels, decoding them to RGBA8 if the device can't sample the format
 			src->ReadCompressedPixels(&reader, &pixelData, totalDataSize, pixelDataSize, mipLevels);
+			fmt = VkBCDecodeIfUnsupported(fmt, pixelData, pixelDataSize, totalDataSize, srcWidth, srcHeight, mipLevels);
 
 			// Create texture
 			// Mipmaps must be read from the source image, they cannot be generated
@@ -213,7 +214,7 @@ void VkHardwareTexture::CreateImage(FTexture *tex, int translation, int flags)
 					dataPos += mipSize;
 					mipWidth = std::max(1u, (mipWidth >> 1));
 					mipHeight = std::max(1u, (mipHeight >> 1));
-					mipSize = (size_t)std::max(1u, ((mipWidth + 3) / 4)) * std::max(1u, ((mipHeight + 3) / 4)) * blockSize;
+					mipSize = VkBCMipSize(fmt, mipWidth, mipHeight);
 				}
 				CheckFinalTransition(fb->GetCommands()->GetTransferCommands(), false);
 			}
@@ -522,7 +523,20 @@ unsigned int VkHardwareTexture::CreateCompressedTexture(unsigned char* buffer, i
 
 	if (buffer)
 	{
-		CreateTexture(fb->GetCommands(), mImage.get(), w, h, 4, vkFormat, buffer, false, false, pixelDataSize);
+		if (VkBCUploadFormat(vkFormat) != vkFormat)
+		{
+			// The device can't sample it: upload an RGBA8 decode instead
+			size_t baseSize = pixelDataSize, totalSize = pixelDataSize;
+			unsigned char *pixels = (unsigned char *)malloc(totalSize);
+			memcpy(pixels, buffer, totalSize);
+			VkFormat decoded = VkBCDecodeIfUnsupported(vkFormat, pixels, baseSize, totalSize, w, h, 1);
+			CreateTexture(fb->GetCommands(), mImage.get(), w, h, 4, decoded, pixels, false, false, (int)totalSize);
+			free(pixels);
+		}
+		else
+		{
+			CreateTexture(fb->GetCommands(), mImage.get(), w, h, 4, vkFormat, buffer, false, false, pixelDataSize);
+		}
 	}
 
 	return 0;
