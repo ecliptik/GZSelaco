@@ -30,6 +30,9 @@
 **---------------------------------------------------------------------------
 **
 */
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 #include <SDL.h>
 #include <SDL_vulkan.h>
 #include "m_argv.h"
@@ -267,6 +270,10 @@ static void I_CheckNativeMouse ()
 	}
 }
 
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+void I_TouchEvent(const SDL_Event &sev);
+#endif
+
 void MessagePump (const SDL_Event &sev)
 {
 	// @Cockatrice - Translate XINPUT style gamepad controller buttons
@@ -378,6 +385,14 @@ void MessagePump (const SDL_Event &sev)
 			D_PostEvent(&event);
 		}
 		break;
+
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+	case SDL_FINGERDOWN:
+	case SDL_FINGERMOTION:
+	case SDL_FINGERUP:
+		I_TouchEvent(sev);
+		break;
+#endif
 
 	case SDL_MOUSEMOTION:
 		if (GUICapture)

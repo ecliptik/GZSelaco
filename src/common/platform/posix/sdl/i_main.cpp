@@ -178,6 +178,8 @@ int main (int argc, char **argv)
 	// Play in landscape, and don't offer the accelerometer as a joystick.
 	SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
 	SDL_SetHint(SDL_HINT_ACCELEROMETER_AS_JOYSTICK, "0");
+	// Touch is handled in i_touch.cpp (pointer in menus, sticks and buttons in play).
+	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
 	I_iOSSetupAudioSession();
 #endif
 	if (SDL_Init (0) < 0)

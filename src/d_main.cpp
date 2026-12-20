@@ -29,6 +29,9 @@
 // HEADER FILES ------------------------------------------------------------
 
 #ifdef _WIN32
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 #include <direct.h>
 #endif
 
@@ -896,9 +899,16 @@ static void DrawRateStuff()
 	}
 }
 
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+void I_DrawTouchControls();
+#endif
+
 static void DrawOverlays()
 {
 	NetUpdate ();
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+	I_DrawTouchControls();
+#endif
 	C_DrawConsole ();
 	M_Drawer ();
 	DrawRateStuff();

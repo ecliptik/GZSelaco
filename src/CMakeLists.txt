@@ -477,6 +477,7 @@ elseif( APPLE )
 
 	if( IOS )
 		list( REMOVE_ITEM PLAT_OSX_SOURCES common/platform/posix/osx/iwadpicker_cocoa.mm posix/osx/zdoom.icns )
+		list( APPEND PLAT_OSX_SOURCES common/platform/posix/sdl/i_touch.cpp )
 	endif()
 	set( SYSTEM_SOURCES ${SYSTEM_SOURCES} ${PLAT_POSIX_SOURCES} ${PLAT_OSX_SOURCES} )
 
