@@ -73,14 +73,14 @@ FIRE    +attack            bottomright  0.42  0.34   0.085
 ALT     +altattack         fire         195   0.215  0.074
 MELEE   meleeButton        fire         242   0.215  0.074
 RELOAD  reload             fire         155   0.215  0.074
-LIGHT   Toggle_Flashlight  fire         115   0.215  0.074
+DASH    +DashMode          fire         115   0.215  0.074
 USE     +usereload         fire         290   0.215  0.074
 JUMP    +jump              fire         330   0.215  0.074
-CROUCH  +crouch            fire         10    0.215  0.074  toggle
+THROW   useGadget          fire         10    0.215  0.074
 
 WPN     weapnext           topright     0.16  0.09   0.05
-DASH    +DashMode          topright     0.285 0.09   0.05
-THROW   useGadget          topright     0.41  0.09   0.05
+LIGHT   Toggle_Flashlight  topright     0.285 0.09   0.05
+CROUCH  +crouch            topright     0.41  0.09   0.05   toggle
 MEDS    usemeds            topright     0.535 0.09   0.05
 CODEX   codex              topright     0.66  0.09   0.05
 MENU    menu               topright     0.785 0.09   0.05

@@ -39,8 +39,8 @@ These are in `src/common/platform/posix/sdl/i_touch.cpp` and `i_gyro.mm`.
   - turning and tilting the phone aims (gyro, CoreMotion);
   - dragging on the right half also looks, for big turns, and a quick tap there fires.
 - **The FIRE button:** a drag that starts on it looks without shooting. Holding it still fires, and you can aim while firing.
-- **Around FIRE:** MELEE sits above, between USE and ALT. ALT, RELOAD and LIGHT sit to the left and below. USE, JUMP and CROUCH sit to the right. CROUCH stays down until you tap it again.
-- **Along the top, from the left:** MENU, CODEX (datapads and the game's log), MEDS, THROW (the selected grenade or other throwable), DASH and WPN. The top-left corner is left clear for the game's notifications.
+- **Around FIRE:** MELEE sits above, between USE and ALT. ALT, RELOAD and DASH sit to the left and below. USE, JUMP and THROW (the selected grenade or other throwable) sit to the right.
+- **Along the top, from the left:** MENU, CODEX (datapads and the game's log), MEDS, CROUCH, LIGHT and WPN. CROUCH stays down until you tap it again. The top-left corner is left clear for the game's notifications.
 - **Changing the layout:** the buttons are defined in `Documents/Selaco-EA/touchlayout.txt` on the device. You can edit it in the Files app or Finder, and the file describes its own format. Each line sets a button's label, command, position and size, and positions can be measured from a screen corner or around FIRE. Run `touch_reloadlayout` in the console to apply your changes, or restart the game. Delete the file to get the default layout back. The default is `DefaultLayout` in `i_touch.cpp`.
 - **Key presses:** each button presses the key bound to its action, so things that wait for a key, such as tooltips, respond.
 - **Settings:** the cvars `touch_controls`, `touch_alpha`, `touch_looksensitivity`, `touch_gyro`, `touch_gyrosensitivity` (default 2×) and `touch_gyroinvert` adjust the controls.
