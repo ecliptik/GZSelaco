@@ -84,8 +84,8 @@ void Layout(int w, int h)
 {
 	if (w == LayoutW && h == LayoutH) return;
 	LayoutW = w; LayoutH = h;
-	const float fx = w - h * 0.37f, fy = h * 0.66f, arc = h * 0.235f;
-	const float angles[] = { 0, 228, 185, 345, 272 };	// FIRE, ALT, USE, JUMP, CROUCH; degrees from FIRE
+	const float fx = w - h * 0.37f, fy = h * 0.73f, arc = h * 0.235f;
+	const float angles[] = { 0, 228, 185, 345, 300 };	// FIRE, ALT, USE, JUMP, CROUCH; degrees from FIRE
 	int top = 0;
 	for (int i = 0; i < NumButtons; i++)
 	{

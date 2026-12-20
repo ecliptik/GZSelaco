@@ -917,8 +917,32 @@ static void DrawOverlays()
 		FStat::PrintStat (twod);
 }
 
+// vid_fpslog: every 5 s, print the average fps, the 1% low and the worst frame.
+CVAR(Bool, vid_fpslog, false, 0)
+
+static void LogFrameTime()
+{
+	static uint64_t last = 0, windowStart = 0;
+	static TArray<float> frames;
+	if (!vid_fpslog) { last = 0; frames.Clear(); return; }
+	uint64_t now = I_nsTime();
+	if (last != 0) frames.Push((now - last) / 1e6f);
+	else windowStart = now;
+	last = now;
+	if (now - windowStart < 5000000000ull || frames.Size() < 10) return;
+	double sum = 0;
+	for (float f : frames) sum += f;
+	std::sort(frames.begin(), frames.end());
+	float p99 = frames[frames.Size() * 99 / 100];
+	Printf("fpslog: %.1f fps avg, %.1f fps 1%% low, worst %.1f ms, %u frames\n",
+		frames.Size() * 1000.0 / sum, 1000.0 / p99, frames.Last(), frames.Size());
+	frames.Clear();
+	windowStart = now;
+}
+
 static void End2DAndUpdate()
 {
+	LogFrameTime();
 	twod->End();
 	CheckBench();
 	screen->Update();
