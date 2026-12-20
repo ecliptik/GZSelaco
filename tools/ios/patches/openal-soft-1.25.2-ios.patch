@@ -1,0 +1,14 @@
+--- a/common/almalloc.cpp	2026-05-11 19:21:07
++++ b/common/almalloc.cpp	2026-12-20 00:34:53
+@@ -3,8 +3,10 @@
+ 
+ #if defined(__APPLE__)
+ #include <AvailabilityMacros.h>
++#include <TargetConditionals.h>
+ 
+-#if defined(MAC_OS_X_VERSION_MIN_REQUIRED) && MAC_OS_X_VERSION_MIN_REQUIRED < 101300
++/* Only old macOS lacks aligned new; iOS headers also define MAC_OS_X_VERSION_MIN_REQUIRED. */
++#if TARGET_OS_OSX && defined(MAC_OS_X_VERSION_MIN_REQUIRED) && MAC_OS_X_VERSION_MIN_REQUIRED < 101300
+ 
+ #include <stdlib.h>
+ 

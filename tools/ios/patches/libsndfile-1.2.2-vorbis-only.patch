@@ -1,0 +1,34 @@
+--- a/CMakeLists.txt	2023-08-13 02:20:17
++++ b/CMakeLists.txt	2026-12-20 00:40:47
+@@ -393,9 +393,7 @@
+ 		$<$<BOOL:${LIBM_REQUIRED}>:m>
+ 		$<$<BOOL:${HAVE_EXTERNAL_XIPH_LIBS}>:Ogg::ogg>
+ 		$<$<BOOL:${HAVE_EXTERNAL_XIPH_LIBS}>:Vorbis::vorbisenc>
+-		$<$<BOOL:${HAVE_EXTERNAL_XIPH_LIBS}>:FLAC::FLAC>
+ 		$<$<AND:$<BOOL:${ENABLE_EXPERIMENTAL}>,$<BOOL:${HAVE_EXTERNAL_XIPH_LIBS}>,$<BOOL:${HAVE_SPEEX}>>:Speex::Speex>
+-		$<$<BOOL:${HAVE_EXTERNAL_XIPH_LIBS}>:Opus::opus>
+ 		$<$<BOOL:${HAVE_MPEG}>:MPG123::libmpg123>
+ 		$<$<BOOL:${HAVE_MPEG}>:mp3lame::mp3lame>
+ 	)
+--- a/src/flac.c	2022-12-25 01:48:36
++++ b/src/flac.c	2026-12-20 00:40:47
+@@ -29,7 +29,7 @@
+ #include	"sndfile.h"
+ #include	"common.h"
+ 
+-#if HAVE_EXTERNAL_XIPH_LIBS
++#if HAVE_EXTERNAL_XIPH_LIBS && !defined(SF_NO_FLAC_OPUS)
+ 
+ #include	<FLAC/stream_decoder.h>
+ #include	<FLAC/stream_encoder.h>
+--- a/src/ogg_opus.c	2022-09-12 11:17:56
++++ b/src/ogg_opus.c	2026-12-20 00:40:47
+@@ -159,7 +159,7 @@
+ #include "sfendian.h"
+ #include "common.h"
+ 
+-#if HAVE_EXTERNAL_XIPH_LIBS
++#if HAVE_EXTERNAL_XIPH_LIBS && !defined(SF_NO_FLAC_OPUS)
+ 
+ #include <ogg/ogg.h>
+ #include <opus/opus.h>

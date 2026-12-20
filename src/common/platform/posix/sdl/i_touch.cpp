@@ -43,7 +43,7 @@ struct TouchButton
 // +DashMode, meleeButton, useGadget and usemeds are its aliases.
 const TouchButton Buttons[] =
 {
-	{ "FIRE",   "+attack",     0.110f, true  },
+	{ "FIRE",   "+attack",     0.085f, true  },
 	{ "ALT",    "+altattack",  0.068f, true  },
 	{ "USE",    "+usereload",  0.068f, true  },
 	{ "JUMP",   "+jump",       0.058f, true  },
@@ -85,7 +85,7 @@ void Layout(int w, int h)
 	if (w == LayoutW && h == LayoutH) return;
 	LayoutW = w; LayoutH = h;
 	const float fx = w - h * 0.37f, fy = h * 0.66f, arc = h * 0.235f;
-	const float angles[] = { 0, 228, 185, 318, 272 };	// FIRE, ALT, USE, JUMP, CROUCH; degrees from FIRE
+	const float angles[] = { 0, 228, 185, 345, 272 };	// FIRE, ALT, USE, JUMP, CROUCH; degrees from FIRE
 	int top = 0;
 	for (int i = 0; i < NumButtons; i++)
 	{
@@ -290,14 +290,15 @@ void I_TouchEvent(const SDL_Event &sev)
 		}
 		case Role::Button:
 		{
-			// Sliding off a button lets it go; FIRE stays held while dragging so you can aim.
+			// Sliding off a button lets it go. FIRE stays held and a drag on it
+			// aims, on or off the button.
 			int b = HitButton(px, py, w, h);
 			if (b != f->button && f->button != 0)
 			{
 				PressButton(f->button, false);
 				f->role = Role::None;
 			}
-			else if (b != f->button)
+			else if (f->button == 0)
 			{
 				float scale = 1600.f / h * touch_looksensitivity;
 				PostMouseMove(int(dx * scale), int(dy * scale));
