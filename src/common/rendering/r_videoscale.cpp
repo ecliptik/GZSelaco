@@ -176,7 +176,15 @@ CUSTOM_CVAR(Float, vid_scalefactor, 1.0, CVAR_ARCHIVE | CVAR_GLOBALCONFIG | CVAR
 static float dynres_scale = 1.0f;
 
 // Off by default: it trades sharpness for frame rate, which is the player's call.
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
+// On by default on iPhone and iPad, where heavy smoke would otherwise drop below the 60 Hz display.
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+CVAR(Bool, vid_dynres, true, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
+#else
 CVAR(Bool, vid_dynres, false, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
+#endif
 CUSTOM_CVAR(Int, vid_dynres_fps, 60, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 {
 	if (self < 20) self = 20;
