@@ -102,7 +102,7 @@ void Layout(int w, int h)
 	const float fx = w - h * 0.42f, fy = h * 0.66f, arc = h * 0.215f;
 	// Degrees from FIRE (0 is to its right, 90 straight down). The space up and to
 	// the left of FIRE is left empty, for the thumb to look in.
-	const float angles[] = { 0, 195, 115, 370, 330, 290, 155 };	// FIRE, ALT, USE, JUMP, CROUCH, LIGHT, RELOAD
+	const float angles[] = { 0, 195, 290, 330, 370, 115, 155 };	// FIRE, ALT, USE, JUMP, CROUCH, LIGHT, RELOAD
 	int top = 0;
 	for (int i = 0; i < NumButtons; i++)
 	{
