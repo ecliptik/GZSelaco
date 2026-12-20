@@ -1,12 +1,12 @@
-# GZSelaco for Apple silicon Macs and iPhone, unofficial
+# An unofficial port of GZSelaco for Apple silicon Macs, iPhone and iPad
 
-This is an unofficial native port of [GZSelaco](https://github.com/TheCockatrice/GZSelaco), the GZDoom-based engine that [Selaco](https://selacogame.com) runs on, for Apple silicon Macs and the iPhone. It isn't made or supported by Altered Orbit Studios. Please don't send them bug reports about it.
+<p align="center"><a href="#game-assets">Game assets</a> · <a href="#on-the-mac">On the Mac</a> · <a href="#on-the-iphone-experimental">On the iPhone</a> · <a href="#performance">Performance</a> · <a href="#building-for-the-mac">Building for the Mac</a> · <a href="#building-for-iphone-and-ipad">Building for iPhone and iPad</a> · <a href="#changing-the-touch-controls">Touch controls</a> · <a href="#credits-and-license">Credits and license</a></p>
+
+This is an unofficial native port of [GZSelaco](https://github.com/TheCockatrice/GZSelaco), the GZDoom-based engine that [Selaco](https://selacogame.com) by [Altered Orbit Studios](https://selacogame.com) runs on, for Apple silicon Macs, the iPhone and the iPad. It isn't made or supported by them. Please don't send them bug reports about it.
 
 **Built with AI.** The changes in this fork were written by AI agents (Anthropic's Claude). A human directed the work and tested it by playing the game on an M1 Max MacBook Pro and an iPhone 16. Review the changes with that in mind.
 
-<p align="center"><a href="#you-need-your-own-copy-of-selaco">Your copy of Selaco</a> · <a href="#on-the-mac">On the Mac</a> · <a href="#on-the-iphone-experimental">On the iPhone</a> · <a href="#performance">Performance</a> · <a href="#building-for-the-mac">Building for the Mac</a> · <a href="#building-for-iphone-and-ipad">Building for iPhone and iPad</a> · <a href="#changing-the-touch-controls">Touch controls</a> · <a href="#credits-and-license">Credits and license</a></p>
-
-## You need your own copy of Selaco
+## Game assets
 
 No game data is included here. Get Selaco from its [Steam store page](https://store.steampowered.com/app/1592280/Selaco/) (more about the game is on the [official website](https://selacogame.com)). Steam has no Mac version, so copy `Selaco.ipk3` from the game folder of a Windows or Linux install, then:
 
@@ -142,7 +142,7 @@ Restart the game to apply your changes, or run `touch_reloadlayout` in the conso
 
 - Thanks to [CrowEater](https://github.com/CrowEater/GZSelaco) for the earlier unofficial Mac port, distributed by [Mac Source Ports](https://www.macsourceports.com/game/selaco).
 - BC7 decoding for OpenGL uses [bcdec](https://github.com/iOrange/bcdec) by Sergii Kudlai, under the MIT License (see `docs/licenses/bcdec.txt`).
-- GZSelaco is by Altered Orbit Studios, on GZDoom by the ZDoom and GZDoom teams. This port is under the same GNU GPL v3 as the engine (see `LICENSE` and `docs/licenses`).
+- GZSelaco is by [Altered Orbit Studios](https://selacogame.com), on GZDoom by the ZDoom and GZDoom teams. This port is under the same GNU GPL v3 as the engine (see `LICENSE` and `docs/licenses`).
 
 The original GZDoom README follows.
 
