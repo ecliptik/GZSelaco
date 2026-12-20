@@ -1451,6 +1451,14 @@ if( IOS )
 			COMMAND ${CMAKE_COMMAND} -E copy_directory "${MOLTENVK_IOS_FRAMEWORK}" "$<TARGET_BUNDLE_DIR:zdoom>/Frameworks/MoltenVK.framework"
 			VERBATIM )
 	endif()
+	# The app icon: compile the asset catalog into the bundle (Assets.car and the
+	# home-screen PNGs), as Xcode does. Info.plist names the icon (CFBundleIcons).
+	add_custom_command( TARGET zdoom POST_BUILD
+		COMMAND xcrun actool "${CMAKE_CURRENT_SOURCE_DIR}/posix/ios/Assets.xcassets"
+			--compile "$<TARGET_BUNDLE_DIR:zdoom>" --platform iphoneos --minimum-deployment-target 17.0
+			--target-device iphone --target-device ipad --app-icon AppIcon
+			--output-partial-info-plist "${CMAKE_CURRENT_BINARY_DIR}/actool-info.plist" --output-format human-readable-text
+		VERBATIM )
 	set_target_properties(zdoom PROPERTIES
 		LINK_FLAGS "${LINK_FRAMEWORKS}"
 		MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/posix/ios/gzselaco-info.plist"

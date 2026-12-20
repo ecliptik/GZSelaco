@@ -219,6 +219,12 @@ int main (int argc, char **argv)
 		progdir = "./";
 	}
 #endif
+#ifdef __APPLE__
+	// A distributable app (tools/macos/make-dist.sh) keeps the game data in
+	// Contents/Resources, since code signing allows only code in Contents/MacOS.
+	if (FileExists(progdir + "../Resources/gzdoom.pk3"))
+		progdir += "../Resources/";
+#endif
 
 	//I_StartupJoysticks(); @Cockatrice - Moved this to hardware.cpp, because it requires the config file to be created
 
