@@ -25,16 +25,41 @@ No game data is included here. Get Selaco from its [Steam store page](https://st
 ![A firefight on the iPhone](docs/screenshots/iphone-fight.jpg)
 
 - Runs natively with Vulkan through MoltenVK, at 60 fps on an iPhone 16. It needs iOS 17 or later.
-- **Touch controls:** a move stick on the left half of the screen, gyro aiming, a FIRE button with the other actions around it, and quick actions along the top. The layout is a text file you can edit on the phone.
+- **Touch controls:** a move stick on the left half of the screen, gyro aiming, a FIRE button with the main actions around it (ALT, MELEE, USE, RELOAD, JUMP, DASH, THROW), and more along the top (MENU, CODEX for datapads, MEDS, CROUCH, LIGHT, WPN). You can rearrange them; see below.
 - **Controllers:** SDL's game controller support should handle them, but none has been tested yet.
 - **Getting it:** there's no App Store or TestFlight build. You build it and install it with your own Apple developer signing; see [Building for iPhone and iPad](#building-for-iphone-and-ipad).
+
+### Changing the touch controls
+
+The buttons are defined in a text file, `touchlayout.txt`. The game writes it with the default layout the first time it starts. Open it in the Files app (On My iPhone → Selaco → Selaco-EA), or in Finder while the phone is connected to a Mac.
+
+Each line is one button:
+
+```
+LABEL   COMMAND            PLACE        A     B      SIZE   [toggle]
+FIRE    +attack            bottomright  0.42  0.34   0.085
+MELEE   meleeButton        fire         242   0.215  0.074
+CROUCH  +crouch            topright     0.41  0.09   0.05   toggle
+```
+
+- **LABEL** is the text on the button, with no spaces.
+- **COMMAND** is any console command, such as the ones in Selaco's controls menu (`codex`, `useGadget`, `usemeds`, `+switchGadget`...). A command starting with `+` is held for as long as you touch the button; others run once per tap.
+- **PLACE** is where A and B are measured from:
+  - `topleft`, `topright`, `bottomleft` or `bottomright`: A is the distance from that side of the screen, and B the distance from the top or bottom edge.
+  - `fire`: around the FIRE button. A is an angle in degrees (0 is right of FIRE, 90 below, 180 left, 270 above), and B is the distance from FIRE's centre.
+- **SIZE** is the button's radius.
+- **toggle**, if present, makes a tap hold the button down until the next tap, as CROUCH does.
+
+Distances and sizes are fractions of the screen height. To swap two buttons, swap their PLACE, A, B and SIZE. Lines starting with `#` are ignored, and the left half of the screen always stays the move stick.
+
+Restart the game to apply your changes, or run `touch_reloadlayout` in the console. Delete the file to get the default layout back.
 
 ## Performance
 
 | Device | Resolution | Vsync on | Vsync off | Heavy explosion smoke |
 |---|---|---|---|---|
 | MacBook Pro, M1 Max | 3456x2168 (native) | 120 fps, the display's limit, evenly paced | about 110 fps | about 70 fps; near 100 with dynamic resolution and a 90 fps target |
-| iPhone 16 (A18) | 2556x1179 (native) | 60 fps, the display's limit; the slowest 1% of frames at 44-55 fps | not available: iOS always waits for the display | about 45-55 fps |
+| iPhone 16 (A18) | 2556x1179 (native) | 60 fps, the display's limit; the slowest 1% of frames at 44-55 fps | not available: iOS always waits for the display | about 45-55 fps; 56-60 with dynamic resolution, on by default |
 | iPad Pro 11-inch (M4), *estimate* | 2420x1668 (native) | *about 80-110 fps on the 120 Hz display* | not available on iOS | *about 50-60 fps* |
 
 The iPad row is a guess, not a measurement: it scales the Mac and iPhone results by GPU power and pixel count. Older iPads have slower GPUs; there, `vid_scalefactor` or dynamic resolution helps.
@@ -43,7 +68,7 @@ On both the Mac and the iPhone, an effect's first appearance can cause a short h
 
 **Settings worth knowing**, in the console or the ini:
 - `vid_vsync`, on by default on macOS. Turn it off for a fixed-refresh external monitor if you prefer. It has no effect on iPhone and iPad, where frames always wait for the display.
-- `vid_dynres 1` lowers the render scale for a moment when frames fall below `vid_dynres_fps` (60 by default), but not below `vid_dynres_min` (0.5).
+- `vid_dynres`, on by default on iPhone and iPad and off on the Mac, lowers the render scale for a moment when frames fall below `vid_dynres_fps` (60 by default), but not below `vid_dynres_min` (0.5).
 - `gl_ssao_maxradius`, 0.1 of the screen height by default on macOS, limits how far ambient occlusion reaches, which keeps it fast. Set it to 0 for the stock look.
 - `vk_framesinflight`, 2 by default on Apple devices, is how many frames the CPU prepares ahead of the GPU.
 - `vid_fpslog 1` logs the average frame rate, the slowest 1% and any stalls every 5 seconds.
