@@ -306,6 +306,18 @@ void FGameConfigFile::DoGlobalSetup ()
 				}
 			}
 		}
+#if TARGET_OS_IPHONE
+		// The iOS port's own settings version, kept apart from the engine's so
+		// it can't collide with upstream upgrades. Every setting is saved, even
+		// at its default, so new iOS defaults need a nudge here.
+		const char *iosver = GetValueForKey ("iOSSettings");
+		if ((iosver ? atoi(iosver) : 0) < 1)
+		{
+			// 1: dynamic resolution on, aiming at the display's refresh rate.
+			for (const char *name : { "vid_dynres", "vid_dynres_fps" })
+				if (const auto var = FindCVar(name, NULL)) var->ResetToDefault();
+		}
+#endif
 	}
 }
 
@@ -567,6 +579,9 @@ void FGameConfigFile::ArchiveGlobalData ()
 	SetSection ("LastRun", true);
 	ClearCurrentSection ();
 	SetValueForKey ("Version", LASTRUNVERSION);
+#if TARGET_OS_IPHONE
+	SetValueForKey ("iOSSettings", "1");
+#endif
 
 	SetSection ("GlobalSettings", true);
 	ClearCurrentSection ();
