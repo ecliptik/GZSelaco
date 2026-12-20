@@ -50,15 +50,16 @@ No game data is included here. Get Selaco from its [Steam store page](https://st
 |---|---|---|---|---|
 | MacBook Pro, M1 Max | 3456x2168 (native) | 120 fps, the display's limit, evenly paced | about 110 fps | about 70 fps; near 100 with dynamic resolution and a 90 fps target |
 | iPhone 16 (A18) | 2556x1179 (native) | 60 fps, the display's limit; the slowest 1% of frames at 44-55 fps | not available: iOS always waits for the display | about 45-55 fps; 56-60 with dynamic resolution, on by default |
-| iPad Pro 11-inch (M4), *estimate* | 2420x1668 (native) | *about 80-110 fps on the 120 Hz display* | not available on iOS | *about 50-60 fps* |
+| iPad Pro 11-inch (M4), *estimate* | 2420x1668 (native) | *about 100 fps at native; 120 with dynamic resolution, at about 90% scale* | not available on iOS | *about 45-60 fps at native; 120 at about 65-70% scale* |
+| iPad Pro 13-inch (M4), *estimate* | 2752x2064 (native) | *about 75 fps at native; 120 at about 80% scale* | not available on iOS | *about 30-45 fps at native; 120 at about 55-60% scale* |
 
-The iPad row is a guess, not a measurement: it scales the Mac and iPhone results by GPU power and pixel count. Older iPads have slower GPUs; there, `vid_scalefactor` or dynamic resolution helps.
+The iPad rows are estimates. They scale a measurement from the iPhone 16 by GPU size and pixel count: at native resolution its GPU takes about 14 ms per frame in normal play and 20-32 ms in heavy fights, against the 16.7 ms a 60 Hz frame allows. An iPad Pro's ProMotion screen runs at up to 120 Hz, so dynamic resolution aims there and lowers the render scale to hold it. Newer M5 iPad Pros should need less of a drop. Other iPads have 60 Hz screens.
 
 On both the Mac and the iPhone, an effect's first appearance can cause a short hitch while its shader compiles. Compiled shaders are kept, so each one happens only once. Saving pauses the game for about 90 ms on the Mac.
 
 **Settings worth knowing**, in the console or the ini:
 - `vid_vsync`, on by default on macOS. Turn it off for a fixed-refresh external monitor if you prefer. It has no effect on iPhone and iPad, where frames always wait for the display.
-- `vid_dynres`, on by default on iPhone and iPad and off on the Mac, lowers the render scale for a moment when frames fall below `vid_dynres_fps` (60 by default), but not below `vid_dynres_min` (0.5).
+- `vid_dynres`, on by default on iPhone and iPad and off on the Mac, lowers the render scale for a moment when frames fall below `vid_dynres_fps`, but not below `vid_dynres_min` (0.5). `vid_dynres_fps` is 60 on the Mac. On iPhone and iPad it's 0, meaning "match the display": 120 on ProMotion screens, and 60 on other screens, in Low Power Mode or when the device is hot.
 - `gl_ssao_maxradius`, 0.1 of the screen height by default on macOS, limits how far ambient occlusion reaches, which keeps it fast. Set it to 0 for the stock look.
 - `vk_framesinflight`, 2 by default on Apple devices, is how many frames the CPU prepares ahead of the GPU.
 - `vid_fpslog 1` logs the average frame rate, the slowest 1% and any stalls every 5 seconds.
