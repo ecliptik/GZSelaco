@@ -22,6 +22,25 @@ tools/ios/deploy.sh                                # signs and installs on the d
 
 Copy the game data to the app's Documents folder, for example with `xcrun devicectl device copy to --domain-type appDataContainer --domain-identifier <bundle id> --source Selaco.ipk3 --destination Documents/Selaco-EA/Selaco.ipk3`. Files sharing is also on, so the Files app and Finder can see the folder.
 
+## iPad simulator
+
+The scripts can also build for the arm64 simulator. Set `SDK=iphonesimulator` and use separate deps and build folders:
+
+```sh
+SDK=iphonesimulator tools/ios/build-deps.sh ~/ios-sim-deps
+SDK=iphonesimulator tools/ios/configure.sh ~/ios-sim-deps build-sdl build-ios-sim
+cmake --build build-ios-sim
+codesign -f -s - build-ios-sim/Selaco.app/Frameworks/* && codesign -f -s - build-ios-sim/Selaco.app
+xcrun simctl install <device> build-ios-sim/Selaco.app
+D="$(xcrun simctl get_app_container <device> <bundle id> data)/Documents/Selaco-EA"
+mkdir -p "$D" && cp Selaco.ipk3 "$D/"
+xcrun simctl launch --console-pty <device> <bundle id>
+```
+
+- The simulator build needs `MoltenVK-all.tar` (about 180 MB). `MoltenVK-ios.tar` has no simulator slice.
+- libvpx has no arm64 simulator target, so it is built as plain C, without NEON.
+- The game does not run in the simulator yet. The simulator's Metal has no BC texture formats, and Selaco's textures are BC7 and BC1. Startup stops with "Could not create vulkan image".
+
 ## Dependency patches (`patches/`)
 
 - **SDL2 2.32.10, `SDL2-2.32.10-uiscene.patch`.** Adds UIScene lifecycle support (`SDLUIKitSceneDelegate`). iOS 27 stops an app at launch when it has no scene manifest, and SDL2 has no scene support of its own.

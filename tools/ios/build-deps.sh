@@ -2,6 +2,7 @@
 # Builds the libraries the iOS engine needs, for arm64 iOS 17+, into $DEPS/prefix.
 #
 #   tools/ios/build-deps.sh <deps-dir>
+#   SDK=iphonesimulator tools/ios/build-deps.sh <deps-dir>   # for the arm64 simulator
 #
 # Sources are downloaded into <deps-dir>/dl (reused when already there), patched
 # with tools/ios/patches, and built with CMake/Ninja (libvpx with its own configure).
@@ -16,6 +17,17 @@ mkdir -p "$DL" "$P"
 IOS="-G Ninja -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0
  -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DCMAKE_INSTALL_PREFIX=$P -DCMAKE_PREFIX_PATH=$P
  -DCMAKE_FIND_ROOT_PATH=$P -DCMAKE_POLICY_VERSION_MINIMUM=3.5"
+MVK_TAR=MoltenVK-ios.tar
+VPX_TARGET=arm64-darwin-gcc; VPX_CFLAGS=-miphoneos-version-min=17.0; VPX_LDFLAGS=
+if [ "${SDK:-iphoneos}" = iphonesimulator ]; then
+	IOS="$IOS -DCMAKE_OSX_SYSROOT=iphonesimulator"
+	MVK_TAR=MoltenVK-all.tar # the iOS-only release has no simulator slice
+	# libvpx has no arm64 simulator target; its darwin targets force the device
+	# or macOS SDK, so build the plain C version (no NEON) with the simulator SDK.
+	VPX_TARGET=generic-gnu
+	VPX_CFLAGS="-isysroot $(xcrun --sdk iphonesimulator --show-sdk-path) -mios-simulator-version-min=17.0"
+	VPX_LDFLAGS=$VPX_CFLAGS
+fi
 
 fetch() { # url file
 	[ -f "$DL/$2" ] || curl -sSLf -o "$DL/$2" "$1"
@@ -40,8 +52,8 @@ cmake_build sdl2 "$DEPS/src/SDL2-2.32.10" -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL
 cmake --install "$DEPS/build/sdl2" > /dev/null
 
 # MoltenVK, prebuilt (dynamic framework, embedded in the app)
-fetch https://github.com/KhronosGroup/MoltenVK/releases/download/v1.4.2/MoltenVK-ios.tar MoltenVK-ios.tar
-rm -rf "$DEPS/src/MoltenVK"; tar -xf "$DL/MoltenVK-ios.tar" -C "$DEPS/src"
+fetch https://github.com/KhronosGroup/MoltenVK/releases/download/v1.4.2/$MVK_TAR $MVK_TAR
+rm -rf "$DEPS/src/MoltenVK"; tar -xf "$DL/$MVK_TAR" -C "$DEPS/src"
 echo "unpacked MoltenVK"
 
 # Ogg, Vorbis and a Vorbis-only libsndfile (Selaco's audio is all Ogg Vorbis)
@@ -73,9 +85,9 @@ cmake --install "$DEPS/build/zmusic" > /dev/null
 fetch https://github.com/webmproject/libvpx/archive/refs/tags/v1.17.0.tar.gz libvpx-1.17.0.tar.gz
 unpack libvpx-1.17.0.tar.gz libvpx-1.17.0
 mkdir -p "$DEPS/build/libvpx"
-(cd "$DEPS/build/libvpx" && "$DEPS/src/libvpx-1.17.0/configure" --target=arm64-darwin-gcc --prefix="$P" \
+(cd "$DEPS/build/libvpx" && LDFLAGS="$VPX_LDFLAGS" "$DEPS/src/libvpx-1.17.0/configure" --target=$VPX_TARGET --prefix="$P" \
 	--disable-examples --disable-tools --disable-docs --disable-unit-tests --disable-vp8-encoder \
-	--disable-vp9-encoder --disable-shared --enable-static --extra-cflags=-miphoneos-version-min=17.0 \
+	--disable-vp9-encoder --disable-shared --enable-static --extra-cflags="$VPX_CFLAGS" \
 	&& make -j"$(sysctl -n hw.ncpu)" && make install) > "$DEPS/build-libvpx.log" 2>&1
 echo "built libvpx"
 
