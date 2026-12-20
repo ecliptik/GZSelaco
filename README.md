@@ -68,6 +68,15 @@ gzselaco/build/Selaco.app/Contents/MacOS/Selaco -iwad /path/to/Selaco/Selaco.ipk
 
 The app links Homebrew's libraries in place, so it runs on the Mac that built it. It isn't packaged for handing to others. The build copies the license texts into `Selaco.app/Contents/Resources/licenses`.
 
+## iPhone (experimental)
+
+This branch also builds for iPhone. The build targets iOS 17 and later, and it was played on an iPhone 16 running iOS 27. It runs Vulkan through MoltenVK and holds 60 fps.
+
+- **Controls:** a move stick on the left half of the screen, gyro aiming, and buttons around FIRE. You can change the layout by editing a text file on the phone.
+- **Controllers:** SDL's game controller support should handle them, but none has been tested.
+- **What you need:** your own developer signing and your own copy of the game data.
+- **How to build it:** see [tools/ios/README.md](tools/ios/README.md) for the steps, the dependency patches and the controls.
+
 ## Credits and license
 
 - Thanks to [CrowEater](https://github.com/CrowEater/GZSelaco) for the earlier unofficial Mac port, distributed by [Mac Source Ports](https://www.macsourceports.com/game/selaco).
