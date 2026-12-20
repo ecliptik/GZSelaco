@@ -21,6 +21,7 @@
 #include "v_font.h"
 #include "v_2ddrawer.h"
 #include "keydef.h"
+#include "c_bind.h"
 
 extern bool GUICapture;
 
@@ -48,6 +49,7 @@ const TouchButton Buttons[] =
 	{ "USE",    "+usereload",  0.074f, true  },
 	{ "JUMP",   "+jump",       0.074f, true  },
 	{ "CROUCH", "+crouch",     0.074f, true  },	// a toggle: see PressButton
+	{ "LIGHT",  "Toggle_Flashlight", 0.074f, true },
 	{ "MENU",   nullptr,       0.050f, false },
 	{ "WPN",    "weapnext",    0.050f, false },
 	{ "MELEE",  "meleeButton", 0.050f, false },
@@ -68,6 +70,7 @@ struct Finger
 	float x = 0, y = 0;				// pixels
 	uint32_t downTime = 0;
 	float travel = 0;				// pixels moved since touching down
+	bool firePending = false;		// on FIRE, not yet decided between shooting and looking
 };
 
 constexpr int MaxFingers = 10;
@@ -75,7 +78,9 @@ Finger Fingers[MaxFingers];
 bool ButtonHeld[NumButtons];
 float ButtonX[NumButtons], ButtonY[NumButtons];	// centres in pixels for the current layout
 int LayoutW = 0, LayoutH = 0;
-bool TapFirePending = false;	// a quick tap on the look side fires for one tic
+// A finger on FIRE that starts moving within this time looks without shooting;
+// one held still this long starts firing (and can then aim while firing).
+constexpr uint32_t FireHoldMs = 120;
 
 // FIRE sits low on the right; ALT, USE, JUMP and CROUCH fan around it within
 // reach of the right thumb. The secondary buttons run along the top: MENU on
@@ -84,8 +89,8 @@ void Layout(int w, int h)
 {
 	if (w == LayoutW && h == LayoutH) return;
 	LayoutW = w; LayoutH = h;
-	const float fx = w - h * 0.37f, fy = h * 0.73f, arc = h * 0.205f;
-	const float angles[] = { 0, 228, 185, 345, 300 };	// FIRE, ALT, USE, JUMP, CROUCH; degrees from FIRE
+	const float fx = w - h * 0.37f, fy = h * 0.73f, arc = h * 0.215f;
+	const float angles[] = { 0, 222, 180, 348, 306, 264 };	// FIRE, ALT, USE, JUMP, CROUCH, LIGHT; degrees from FIRE
 	int top = 0;
 	for (int i = 0; i < NumButtons; i++)
 	{
@@ -141,6 +146,31 @@ int TicCount = 0;
 int PressTic[NumButtons];
 bool ReleasePending[NumButtons];
 
+// Press the key bound to a command, so the game sees a real key event (Selaco's
+// tooltips wait for a key bound to +use or +usereload). With no key bound, run
+// the command instead.
+void SendCommand(const char *command, bool down)
+{
+	auto keys = Bindings.GetKeysForCommand(command);
+	if (keys.Size() > 0)
+	{
+		event_t ev = {};
+		ev.type = down ? EV_KeyDown : EV_KeyUp;
+		ev.data1 = keys[0];
+		D_PostEvent(&ev);
+	}
+	else if (command[0] == '+')
+	{
+		FString cmd = command;
+		if (!down) cmd.ReplaceChars('+', '-');
+		AddCommandString(cmd.GetChars());
+	}
+	else if (down)
+	{
+		AddCommandString(command);
+	}
+}
+
 void PressButton(int i, bool down)
 {
 	// CROUCH locks: a tap crouches, the next tap stands up.
@@ -149,7 +179,7 @@ void PressButton(int i, bool down)
 		if (!down) return;
 		CrouchLocked = !CrouchLocked;
 		ButtonHeld[i] = CrouchLocked;
-		AddCommandString(CrouchLocked ? "+crouch" : "-crouch");
+		SendCommand("+crouch", CrouchLocked);
 		return;
 	}
 	if (ButtonHeld[i] == down) return;
@@ -172,15 +202,9 @@ void PressButton(int i, bool down)
 		ev.data1 = KEY_ESCAPE;
 		D_PostEvent(&ev);
 	}
-	else if (b.command[0] == '+')
+	else
 	{
-		FString cmd = b.command;
-		if (!down) cmd.ReplaceChars('+', '-');
-		AddCommandString(cmd.GetChars());
-	}
-	else if (down)
-	{
-		AddCommandString(b.command);
+		SendCommand(b.command, down);
 	}
 }
 
@@ -249,7 +273,13 @@ void I_TouchEvent(const SDL_Event &sev)
 		}
 
 		int b = HitButton(px, py, w, h);
-		if (b >= 0)
+		if (b == 0)
+		{
+			f->role = Role::Button;
+			f->button = 0;
+			f->firePending = true;	// see FireHoldMs
+		}
+		else if (b > 0)
 		{
 			f->role = Role::Button;
 			f->button = b;
@@ -292,6 +322,19 @@ void I_TouchEvent(const SDL_Event &sev)
 		{
 			// Sliding off a button lets it go. FIRE stays held and a drag on it
 			// aims, on or off the button.
+			if (f->firePending)
+			{
+				if (f->travel > h * 0.015f)
+				{
+					// Started dragging: look, don't shoot.
+					f->firePending = false;
+					f->role = Role::Look;
+					f->button = -1;
+					float scale = 1600.f / h * touch_looksensitivity;
+					PostMouseMove(int(dx * scale), int(dy * scale));
+				}
+				break;
+			}
 			int b = HitButton(px, py, w, h);
 			if (b != f->button && f->button != 0)
 			{
@@ -320,20 +363,23 @@ void I_TouchEvent(const SDL_Event &sev)
 		PostGuiMouse(EV_GUI_LButtonUp, px, py);
 		break;
 	case Role::Button:
+		if (f->firePending)
+			PressButton(0, true);	// a quick tap on FIRE: one shot (released next tic)
 		PressButton(f->button, false);
 		break;
 	case Role::Look:
 		// A quick tap that barely moved fires once.
 		if (SDL_GetTicks() - f->downTime < 220 && f->travel < h * 0.02f)
 		{
-			AddCommandString("+attack");
-			TapFirePending = true;
+			PressButton(0, true);
+			PressButton(0, false);
 		}
 		break;
 	default:
 		break;
 	}
 	f->role = Role::None;
+	f->firePending = false;
 }
 
 void I_TouchAddAxes(float axes[NUM_JOYAXIS])
@@ -348,10 +394,14 @@ void I_TouchAddAxes(float axes[NUM_JOYAXIS])
 			PressButton(i, false);
 		}
 	}
-	if (TapFirePending && !ButtonHeld[0])
+	// A finger held still on FIRE long enough starts firing.
+	for (auto &f : Fingers)
 	{
-		AddCommandString("-attack");
-		TapFirePending = false;
+		if (f.role == Role::Button && f.firePending && SDL_GetTicks() - f.downTime >= FireHoldMs)
+		{
+			f.firePending = false;
+			PressButton(0, true);
+		}
 	}
 	if (GUICapture || !touch_controls) return;
 	for (auto &f : Fingers)
