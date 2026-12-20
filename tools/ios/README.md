@@ -31,14 +31,24 @@ Copy the game data to the app's Documents folder, for example with `xcrun device
 
 ## Touch controls
 
-These are in `src/common/platform/posix/sdl/i_touch.cpp`.
+These are in `src/common/platform/posix/sdl/i_touch.cpp` and `i_gyro.mm`.
 
 - **In menus,** a tap is a click.
 - **In play:**
   - the left half of the screen is a floating move stick;
-  - dragging on the right half looks around;
-  - a quick tap on the right half fires;
-  - the buttons fan around FIRE. CROUCH stays down until you tap it again.
-- **Settings:** the cvars `touch_controls`, `touch_looksensitivity` and `touch_alpha` adjust the controls.
+  - turning and tilting the phone aims (gyro, CoreMotion);
+  - dragging on the right half also looks, for big turns, and a quick tap there fires.
+- **The FIRE button:** a drag that starts on it looks without shooting. Holding it still fires, and you can aim while firing.
+- **Around FIRE:** ALT, RELOAD and LIGHT sit to the left and below. USE, JUMP and CROUCH sit to the right. CROUCH stays down until you tap it again. The space up and to the left of FIRE is left empty for looking.
+- **Along the top:** MENU, WPN, MELEE, DASH, GADGET and MEDS.
+- **Key presses:** each button presses the key bound to its action, so things that wait for a key, such as tooltips, respond.
+- **Settings:** the cvars `touch_controls`, `touch_alpha`, `touch_looksensitivity`, `touch_gyro`, `touch_gyrosensitivity` (default 2×) and `touch_gyroinvert` adjust the controls.
 
 A game controller works through SDL's game controller support.
+
+## Performance notes
+
+- `+vid_fpslog 1` prints the average fps, the 1% low and the worst frame every 5 s, and names any frame over 200 ms.
+- **iPhone 16:** play holds the 60 fps vsync cap, with the slowest 1% of frames at 44–55 fps.
+- **Hitches:** the ones in play are first-time shader compiles of 0.2–1.1 s each. Metal's own cache and the Vulkan pipeline cache remove them in later sessions. The pipeline cache is saved when the app goes to the background.
+- **Long freezes:** the 1–2.4 s freezes are save loads.
