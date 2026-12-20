@@ -12,10 +12,12 @@
 #   Contents/Resources/vulkan/icd.d; the engine uses only that one when present.
 # - Bundles SDL3 as Frameworks/libSDL3.dylib, where sdl2-compat looks for it.
 # - Signs everything with Developer ID and the hardened runtime, notarizes and
-#   staples the app, then makes, signs, notarizes and staples Selaco.dmg.
+#   staples the app, then makes, signs, notarizes and staples Selaco.dmg,
+#   with a Read Me (tools/macos/dmg-readme.txt) and the licenses beside it.
 #
 # Needs tools/macos/local.env (git-ignored) with NOTARY_PROFILE=<a notarytool
-# keychain profile> and optionally MAC_BUNDLE_ID (default org.selaco.gzselaco);
+# keychain profile> and optionally MAC_BUNDLE_ID (default org.selaco.gzselaco)
+# and MAC_VERSION (the app's version, e.g. 0.1.0);
 # DEVID_IDENTITY defaults to the keychain's first
 # "Developer ID Application" certificate.
 set -eu
@@ -121,6 +123,14 @@ $PB -c "Set :CFBundleName Selaco" "$APP/Contents/Info.plist"
 $PB -c "Delete :CFBundleDisplayName" "$APP/Contents/Info.plist" 2>/dev/null || true
 $PB -c "Add :CFBundleDisplayName string Selaco" "$APP/Contents/Info.plist"
 $PB -c "Set :CFBundleIdentifier ${MAC_BUNDLE_ID:-org.selaco.gzselaco}" "$APP/Contents/Info.plist"
+if [ -n "${MAC_VERSION:-}" ]; then
+	$PB -c "Set :CFBundleShortVersionString $MAC_VERSION" "$APP/Contents/Info.plist"
+	$PB -c "Set :CFBundleVersion $MAC_VERSION" "$APP/Contents/Info.plist"
+fi
+# The licenses travel with the app.
+ROOT=$(cd "$HERE/../.." && pwd)
+mkdir -p "$APP/Contents/Resources/licenses"
+cp "$ROOT/LICENSE" "$ROOT"/docs/licenses/* "$APP/Contents/Resources/licenses/"
 
 # The app runs only where every library it carries does (Homebrew's bottles are
 # built for the Mac's own macOS version): say so in Info.plist.
@@ -148,6 +158,8 @@ rm -f "$OUT/Selaco.zip"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 ditto "$APP" "$T/Selaco.app"
 ln -s /Applications "$T/Applications"
+cp "$HERE/dmg-readme.txt" "$T/Read Me.txt"
+cp -R "$APP/Contents/Resources/licenses" "$T/Licenses"
 rm -f "$OUT/Selaco.dmg"
 hdiutil create -quiet -volname Selaco -srcfolder "$T" -format UDZO "$OUT/Selaco.dmg"
 codesign -f -s "$ID" --timestamp "$OUT/Selaco.dmg"
