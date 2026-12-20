@@ -112,7 +112,7 @@ bool IsOpenALPresent()
 #ifdef __APPLE__
 		// The app bundle's own OpenAL Soft first: Homebrew's is keg-only, so a
 		// bare name never finds it, and Apple's framework lacks what we need.
-		cached_result = OpenALModule.Load({"@executable_path/../Frameworks/libopenal.1.dylib", OPENALLIB1, OPENALLIB2});
+		cached_result = OpenALModule.Load({"@executable_path/../Frameworks/libopenal.1.dylib", "@executable_path/Frameworks/libopenal.1.dylib", OPENALLIB1, OPENALLIB2});
 #else
 		cached_result = OpenALModule.Load({OPENALLIB1, OPENALLIB2});
 #endif
@@ -2617,6 +2617,7 @@ void OpenALSoundRenderer::PurgeStoppedSources()
 
 // @Cockatrice - Configures the sound environment in ReverbSlot between LastReverb and CurrentReverb
 void OpenALSoundRenderer::InterpolateReverb(float tm) {
+	if (!ALC.EXT_EFX) return; // no reverb without EFX (Apple's OpenAL framework)
 	REVERB_PROPERTIES newProps;
 
 	if (tm >= 1.0) {

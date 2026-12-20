@@ -65,6 +65,9 @@
 extern "C" int cc_install_handlers(int, char**, int, int*, const char*, int(*)(char*, char*));
 
 #ifdef __APPLE__
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+void I_iOSSetupAudioSession();
+#endif
 void Mac_I_FatalError(const char* errortext);
 #endif
 
@@ -175,6 +178,7 @@ int main (int argc, char **argv)
 	// Play in landscape, and don't offer the accelerometer as a joystick.
 	SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
 	SDL_SetHint(SDL_HINT_ACCELEROMETER_AS_JOYSTICK, "0");
+	I_iOSSetupAudioSession();
 #endif
 	if (SDL_Init (0) < 0)
 	{

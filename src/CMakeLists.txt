@@ -1435,7 +1435,16 @@ if( IOS )
 	set( MOLTENVK_IOS_FRAMEWORK "" CACHE PATH "MoltenVK.framework for iOS (MoltenVK/dynamic/MoltenVK.xcframework/ios-arm64)" )
 	set( IOS_BUNDLE_ID "org.selaco.gzselaco" CACHE STRING "iOS bundle identifier" )
 	set( LINK_FRAMEWORKS "-framework UIKit -framework Foundation -framework CoreGraphics -framework QuartzCore -framework Metal -framework IOSurface -framework CoreVideo -framework CoreAudio -framework AudioToolbox -framework AVFoundation -framework CoreBluetooth -framework CoreMotion -framework CoreMIDI -framework OpenGLES -weak_framework GameController -weak_framework CoreHaptics")
-	target_link_libraries( zdoom c++ )
+	# Static libraries ZMusic needs on iOS (libsndfile with Ogg Vorbis), in link order.
+	set( IOS_EXTRA_LIBRARIES "" CACHE STRING "Extra static libraries for iOS, e.g. libsndfile.a;libvorbisenc.a;libvorbis.a;libogg.a" )
+	target_link_libraries( zdoom ${IOS_EXTRA_LIBRARIES} c++ )
+	set( OPENAL_IOS_LIBRARY "" CACHE FILEPATH "OpenAL Soft libopenal.1.dylib built for iOS" )
+	if( OPENAL_IOS_LIBRARY )
+		add_custom_command( TARGET zdoom POST_BUILD
+			COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_BUNDLE_DIR:zdoom>/Frameworks"
+			COMMAND cp -L "${OPENAL_IOS_LIBRARY}" "$<TARGET_BUNDLE_DIR:zdoom>/Frameworks/libopenal.1.dylib"
+			VERBATIM )
+	endif()
 	if( MOLTENVK_IOS_FRAMEWORK )
 		add_custom_command( TARGET zdoom POST_BUILD
 			COMMAND ${CMAKE_COMMAND} -E copy_directory "${MOLTENVK_IOS_FRAMEWORK}" "$<TARGET_BUNDLE_DIR:zdoom>/Frameworks/MoltenVK.framework"
