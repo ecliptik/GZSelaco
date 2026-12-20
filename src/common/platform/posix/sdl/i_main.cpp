@@ -181,6 +181,16 @@ int main (int argc, char **argv)
 	// Touch is handled in i_touch.cpp (pointer in menus, sticks and buttons in play).
 	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
 	I_iOSSetupAudioSession();
+	// iOS can end a backgrounded app without warning: save the pipeline cache
+	// as it goes, so shaders compiled this session needn't be rebuilt next time.
+	SDL_AddEventWatch([](void *, SDL_Event *ev) -> int {
+		if (ev->type == SDL_APP_DIDENTERBACKGROUND || ev->type == SDL_APP_TERMINATING)
+		{
+			void I_SavePipelineCache();
+			I_SavePipelineCache();
+		}
+		return 0;
+	}, nullptr);
 #endif
 	if (SDL_Init (0) < 0)
 	{

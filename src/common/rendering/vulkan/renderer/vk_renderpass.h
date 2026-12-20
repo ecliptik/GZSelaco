@@ -127,6 +127,8 @@ public:
 	VkRenderPassManager(VulkanRenderDevice* fb);
 	~VkRenderPassManager();
 
+	void SaveCache();
+
 	void RenderBuffersReset();
 
 	VkRenderPassSetup *GetRenderPass(const VkRenderPassKey &key);

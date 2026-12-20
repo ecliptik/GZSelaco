@@ -30,7 +30,7 @@ CVAR(Float, touch_looksensitivity, 1.0f, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 CVAR(Float, touch_alpha, 0.35f, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 // Gyro aiming: turning or tilting the phone turns the view, this many times the real angle.
 CVAR(Bool, touch_gyro, true, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
-CVAR(Float, touch_gyrosensitivity, 1.5f, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
+CVAR(Float, touch_gyrosensitivity, 2.5f, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 EXTERN_CVAR(Float, m_yaw)
 EXTERN_CVAR(Float, m_pitch)
 
@@ -503,7 +503,7 @@ void I_GyroFrame()
 	const double side = SDL_GetDisplayOrientation(0) == SDL_ORIENTATION_LANDSCAPE_FLIPPED ? -1 : 1;
 	const double toUnits = 65536.0 / (2 * M_PI) * touch_gyrosensitivity * dt;	// radians -> view-angle units
 	const double yaw = -side * rx * toUnits;	// positive turns right
-	const double pitch = -side * ry * toUnits;	// positive looks up
+	const double pitch = side * ry * toUnits;	// positive looks up
 
 	// Sent as mouse motion, so menus, pause and the game's own input handlers apply.
 	event_t ev = {};

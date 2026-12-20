@@ -68,6 +68,13 @@ VkRenderPassManager::VkRenderPassManager(VulkanRenderDevice* fb) : fb(fb)
 
 VkRenderPassManager::~VkRenderPassManager()
 {
+	SaveCache();
+}
+
+// Also called when the app goes to the background on iOS, which may then end
+// it without the renderer shutting down.
+void VkRenderPassManager::SaveCache()
+{
 	try
 	{
 		auto data = PipelineCache->GetCacheData();
