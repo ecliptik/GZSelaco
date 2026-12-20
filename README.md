@@ -27,22 +27,22 @@ No game data is included here. Get Selaco from its [Steam store page](https://st
 - Runs natively with Vulkan through MoltenVK, at 60 fps on an iPhone 16. It needs iOS 17 or later.
 - **Touch controls:** a move stick on the left half of the screen, gyro aiming, a FIRE button with the other actions around it, and quick actions along the top. The layout is a text file you can edit on the phone.
 - **Controllers:** SDL's game controller support should handle them, but none has been tested yet.
-- **Getting it:** there's no App Store or TestFlight build. You build it and install it with your own Apple developer signing; see [tools/ios/README.md](tools/ios/README.md) for the steps.
+- **Getting it:** there's no App Store or TestFlight build. You build it and install it with your own Apple developer signing; see [Building for iPhone and iPad](#building-for-iphone-and-ipad).
 
 ## Performance
 
 | Device | Resolution | Vsync on | Vsync off | Heavy explosion smoke |
 |---|---|---|---|---|
 | MacBook Pro, M1 Max | 3456x2168 (native) | 120 fps, the display's limit, evenly paced | about 110 fps | about 70 fps; near 100 with dynamic resolution and a 90 fps target |
-| iPhone 16 (A18) | 2556x1179 (native) | 60 fps, the display's limit; the slowest 1% of frames at 44-55 fps | not measured yet | not measured yet |
-| iPad Pro 11-inch (M4), *estimate* | 2420x1668 (native) | *about 80-110 fps on the 120 Hz display* | *about 80-110 fps* | *about 50-60 fps* |
+| iPhone 16 (A18) | 2556x1179 (native) | 60 fps, the display's limit; the slowest 1% of frames at 44-55 fps | not available: iOS always waits for the display | about 45-55 fps |
+| iPad Pro 11-inch (M4), *estimate* | 2420x1668 (native) | *about 80-110 fps on the 120 Hz display* | not available on iOS | *about 50-60 fps* |
 
 The iPad row is a guess, not a measurement: it scales the Mac and iPhone results by GPU power and pixel count. Older iPads have slower GPUs; there, `vid_scalefactor` or dynamic resolution helps.
 
 On both the Mac and the iPhone, an effect's first appearance can cause a short hitch while its shader compiles. Compiled shaders are kept, so each one happens only once. Saving pauses the game for about 90 ms on the Mac.
 
 **Settings worth knowing**, in the console or the ini:
-- `vid_vsync`, on by default on macOS. Turn it off for a fixed-refresh external monitor if you prefer.
+- `vid_vsync`, on by default on macOS. Turn it off for a fixed-refresh external monitor if you prefer. It has no effect on iPhone and iPad, where frames always wait for the display.
 - `vid_dynres 1` lowers the render scale for a moment when frames fall below `vid_dynres_fps` (60 by default), but not below `vid_dynres_min` (0.5).
 - `gl_ssao_maxradius`, 0.1 of the screen height by default on macOS, limits how far ambient occlusion reaches, which keeps it fast. Set it to 0 for the stock look.
 - `vk_framesinflight`, 2 by default on Apple devices, is how many frames the CPU prepares ahead of the GPU.
@@ -80,6 +80,29 @@ The app links Homebrew's libraries in place, so it runs on the Mac that built it
 To make a self-contained app and DMG for other Macs, `tools/macos/make-dist.sh gzselaco/build dist` copies the libraries into the app, signs it with your Developer ID and notarizes it (see the script's header for the settings it needs).
 
 The app icon in the repository is the engine's own. To use Dawn and the SELACO logo from the game's main menu instead, run `tools/icon/make-icons.sh /path/to/Selaco.ipk3` before building; it draws the icon from your copy of the game.
+
+## Building for iPhone and iPad
+
+The iOS build is a universal app, so the same build installs on an iPhone or an iPad. It's played on an iPhone 16; there's no real iPad test yet.
+
+You need:
+- A Mac with Xcode (run `sudo xcodebuild -runFirstLaunch` once), CMake, Ninja and git.
+- The Mac build above. The iOS build uses its host tools.
+- An Apple developer account with a development certificate in your keychain, and a development provisioning profile for the bundle ID you choose.
+- Your own `Selaco.ipk3`.
+
+```sh
+cd gzselaco                                         # the repository from the Mac build
+tools/ios/build-deps.sh ~/ios-deps                  # SDL2, MoltenVK, Ogg/Vorbis, libsndfile, ZMusic, libvpx, OpenAL Soft
+cp tools/ios/local.env.example tools/ios/local.env  # then fill in your bundle ID, profile and device
+tools/ios/configure.sh ~/ios-deps build             # build = the Mac build directory
+cmake --build build-ios
+tools/ios/deploy.sh                                 # signs the app and installs it on the device
+```
+
+Then copy `Selaco.ipk3` into the app's `Selaco-EA` folder with the Files app, or with Finder while the device is connected.
+
+[tools/ios/README.md](tools/ios/README.md) has the details: the dependency patches, the touch controls and how to change their layout.
 
 ## Credits and license
 
