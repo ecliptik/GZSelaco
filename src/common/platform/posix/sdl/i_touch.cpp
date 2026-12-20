@@ -77,12 +77,12 @@ USE     +usereload         fire         290   0.215  0.074
 JUMP    +jump              fire         330   0.215  0.074
 CROUCH  +crouch            fire         10    0.215  0.074  toggle
 
-MENU    menu               topleft      0.12  0.09   0.05
 WPN     weapnext           topright     0.16  0.09   0.05
 MELEE   meleeButton        topright     0.285 0.09   0.05
 DASH    +DashMode          topright     0.41  0.09   0.05
 GADGET  useGadget          topright     0.535 0.09   0.05
 MEDS    usemeds            topright     0.66  0.09   0.05
+MENU    menu               topright     0.785 0.09   0.05
 )";
 
 enum class Place { TopLeft, TopRight, BottomLeft, BottomRight, AroundFire };
