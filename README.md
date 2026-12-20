@@ -4,7 +4,7 @@
 
 This is an unofficial native port of [GZSelaco](https://github.com/TheCockatrice/GZSelaco), the GZDoom-based engine that [Selaco](https://selacogame.com) by [Altered Orbit Studios](https://selacogame.com) runs on, for Apple silicon Macs, the iPhone and the iPad. It isn't made or supported by them. Please don't send them bug reports about it.
 
-**Built with AI.** The changes in this fork were written by AI agents (Anthropic's Claude). A human directed the work and tested it by playing the game on an M1 Max MacBook Pro and an iPhone 16. Review the changes with that in mind.
+**Built with AI.** The changes in this fork were written by AI agents (Anthropic's Claude). A human directed the work and tested it by playing the game on an M1 Max MacBook Pro and an iPhone 16. It was ported solely so I could play Selaco more easily on these devices.
 
 ## Game assets
 
