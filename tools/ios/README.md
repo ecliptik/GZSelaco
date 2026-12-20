@@ -39,7 +39,10 @@ xcrun simctl launch --console-pty <device> <bundle id>
 
 - The simulator build needs `MoltenVK-all.tar` (about 180 MB). `MoltenVK-ios.tar` has no simulator slice.
 - libvpx has no arm64 simulator target, so it is built as plain C, without NEON.
-- The game does not run in the simulator yet. The simulator's Metal has no BC texture formats, and Selaco's textures are BC7 and BC1. Startup stops with "Could not create vulkan image".
+- The game runs to the title menu and into play. Add `+snd_mastervolume 0` to the launch line if the Mac should stay quiet.
+- The simulator's Metal has no BC texture formats, so Selaco's BC7 and BC1 textures are decoded to RGBA8 on the CPU, mostly in the texture loader thread. The log says so at startup. Devices with BC support upload the textures as before.
+- The simulator's Metal can't draw with a base vertex either. In simulator builds only, triangle fans move the vertex buffer binding instead.
+- A Mac keyboard works in the menus: the arrow keys and Return. The frame rate in the simulator says nothing about a real iPad.
 
 ## Dependency patches (`patches/`)
 
