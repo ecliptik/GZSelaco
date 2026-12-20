@@ -22,6 +22,7 @@
 #include "v_2ddrawer.h"
 #include "keydef.h"
 #include "c_bind.h"
+#include "version.h"
 
 extern bool GUICapture;
 
@@ -41,33 +42,124 @@ bool I_GyroRead(double &x, double &y, double &z);
 namespace
 {
 
+// The layout is read from touchlayout.txt in the game's Documents folder (the
+// Files app can edit it); with no file there, DefaultLayout is written out to
+// start from. touch_reloadlayout rereads it.
+const char *DefaultLayout = R"(# Selaco touch controls layout.
+#
+# One button per line:  LABEL  COMMAND  PLACE  A  B  SIZE  [toggle]
+#
+#   LABEL    the text on the button (no spaces).
+#   COMMAND  a console command or alias. "+name" buttons are held while
+#            touched; others run once per tap. "menu" opens the menu.
+#            The button presses a key bound to the command when there is
+#            one, so things that wait for a key (tooltips) see it.
+#   PLACE    where A and B measure from:
+#              topleft, topright, bottomleft, bottomright:
+#                A = from that side of the screen to the button's centre,
+#                B = from the top or bottom edge to the centre;
+#              fire: around the +attack button,
+#                A = angle in degrees (0 = right of it, 90 = below,
+#                    180 = left, 270 = above), B = distance from its centre.
+#   SIZE     the button's radius.
+#   toggle   optional: a tap holds the button down, the next tap lets go.
+#
+# All distances and sizes are fractions of the screen height. The left half of
+# the screen is the move stick; a +attack button looks when dragged and fires
+# when held still. Lines starting with # are ignored. Delete this file to get
+# the default layout back.
+
+FIRE    +attack            bottomright  0.42  0.34   0.085
+ALT     +altattack         fire         195   0.215  0.074
+RELOAD  reload             fire         155   0.215  0.074
+LIGHT   Toggle_Flashlight  fire         115   0.215  0.074
+USE     +usereload         fire         290   0.215  0.074
+JUMP    +jump              fire         330   0.215  0.074
+CROUCH  +crouch            fire         10    0.215  0.074  toggle
+
+MENU    menu               topleft      0.12  0.09   0.05
+WPN     weapnext           topright     0.16  0.09   0.05
+MELEE   meleeButton        topright     0.285 0.09   0.05
+DASH    +DashMode          topright     0.41  0.09   0.05
+GADGET  useGadget          topright     0.535 0.09   0.05
+MEDS    usemeds            topright     0.66  0.09   0.05
+)";
+
+enum class Place { TopLeft, TopRight, BottomLeft, BottomRight, AroundFire };
+
 struct TouchButton
 {
-	const char *label;
-	const char *command;	// "+cmd" sends -cmd on release; KEY_ESCAPE if null
-	float radius;			// as a fraction of screen height
-	bool primary;			// the thumb arc around FIRE; the rest sit along the top
+	FString label;
+	FString command;	// "+cmd" sends -cmd on release; "menu" presses Escape
+	Place place;
+	float a, b;			// see DefaultLayout
+	float radius;		// as a fraction of screen height
+	bool toggle;
 };
 
-// Commands are Selaco's own (KEYCONF): +usereload is the gamepad's use/reload,
-// +DashMode, meleeButton, useGadget and usemeds are its aliases.
-const TouchButton Buttons[] =
+constexpr int MaxButtons = 32;
+TouchButton Buttons[MaxButtons];
+int NumButtons = 0;
+int FireIndex = -1;		// the +attack button, which also looks when dragged
+bool LayoutLoaded = false;
+
+FString LayoutPath()
 {
-	{ "FIRE",   "+attack",     0.085f, true  },
-	{ "ALT",    "+altattack",  0.074f, true  },
-	{ "USE",    "+usereload",  0.074f, true  },
-	{ "JUMP",   "+jump",       0.074f, true  },
-	{ "CROUCH", "+crouch",     0.074f, true  },	// a toggle: see PressButton
-	{ "LIGHT",  "Toggle_Flashlight", 0.074f, true },
-	{ "RELOAD", "reload",      0.074f, true  },
-	{ "MENU",   nullptr,       0.050f, false },
-	{ "WPN",    "weapnext",    0.050f, false },
-	{ "MELEE",  "meleeButton", 0.050f, false },
-	{ "DASH",   "+DashMode",   0.050f, false },
-	{ "GADGET", "useGadget",   0.050f, false },
-	{ "MEDS",   "usemeds",     0.050f, false },
-};
-constexpr int NumButtons = sizeof(Buttons) / sizeof(Buttons[0]);
+	const char *home = getenv("HOME");
+	return FStringf("%s/Documents/%s/touchlayout.txt", home ? home : ".", GAME_DIR);
+}
+
+int ParseLayout(const char *text)
+{
+	int n = 0;
+	FString all = text;
+	for (auto &line : all.Split("\n"))
+	{
+		int hash = line.IndexOf('#');
+		if (hash >= 0) line.Truncate(hash);
+		char label[64], command[128], place[16], toggle[16] = "";
+		float a, b, size;
+		if (sscanf(line.GetChars(), "%63s %127s %15s %f %f %f %15s", label, command, place, &a, &b, &size, toggle) < 6)
+			continue;
+		static const struct { const char *name; Place place; } places[] = {
+			{ "topleft", Place::TopLeft }, { "topright", Place::TopRight }, { "bottomleft", Place::BottomLeft },
+			{ "bottomright", Place::BottomRight }, { "fire", Place::AroundFire } };
+		int p = -1;
+		for (int k = 0; k < 5; k++) if (!stricmp(place, places[k].name)) p = k;
+		if (p < 0 || n >= MaxButtons)
+		{
+			Printf("touchlayout.txt: skipped \"%s\"\n", line.GetChars());
+			continue;
+		}
+		Buttons[n++] = { label, command, places[p].place, a, b, size, !stricmp(toggle, "toggle") };
+	}
+	return n;
+}
+
+void LoadLayout()
+{
+	LayoutLoaded = true;
+	FString path = LayoutPath();
+	FString text;
+	if (FILE *f = fopen(path.GetChars(), "rb"))
+	{
+		char buf[4096];
+		size_t got;
+		while ((got = fread(buf, 1, sizeof(buf), f)) > 0) text.AppendCStrPart(buf, got);
+		fclose(f);
+	}
+	else if (FILE *f = fopen(path.GetChars(), "wb"))
+	{
+		fputs(DefaultLayout, f);	// a starting point to edit
+		fclose(f);
+	}
+	NumButtons = text.IsNotEmpty() ? ParseLayout(text.GetChars()) : 0;
+	if (NumButtons == 0)
+		NumButtons = ParseLayout(DefaultLayout);
+	FireIndex = -1;
+	for (int i = 0; i < NumButtons && FireIndex < 0; i++)
+		if (Buttons[i].command.CompareNoCase("+attack") == 0) FireIndex = i;
+}
 
 enum class Role { None, Gui, Move, Look, Button };
 
@@ -85,43 +177,39 @@ struct Finger
 
 constexpr int MaxFingers = 10;
 Finger Fingers[MaxFingers];
-bool ButtonHeld[NumButtons];
-float ButtonX[NumButtons], ButtonY[NumButtons];	// centres in pixels for the current layout
+bool ButtonHeld[MaxButtons];
+float ButtonX[MaxButtons], ButtonY[MaxButtons];	// centres in pixels for the current layout
 int LayoutW = 0, LayoutH = 0;
 // A finger on FIRE that starts moving within this time looks without shooting;
 // one held still this long starts firing (and can then aim while firing).
 constexpr uint32_t FireHoldMs = 120;
 
-// FIRE sits low on the right; ALT, USE, JUMP and CROUCH fan around it within
-// reach of the right thumb. The secondary buttons run along the top: MENU on
-// the left, the others on the right.
 void Layout(int w, int h)
 {
+	if (!LayoutLoaded) { LoadLayout(); LayoutW = 0; }
 	if (w == LayoutW && h == LayoutH) return;
 	LayoutW = w; LayoutH = h;
-	const float fx = w - h * 0.42f, fy = h * 0.66f, arc = h * 0.215f;
-	// Degrees from FIRE (0 is to its right, 90 straight down). The space up and to
-	// the left of FIRE is left empty, for the thumb to look in.
-	const float angles[] = { 0, 195, 290, 330, 370, 115, 155 };	// FIRE, ALT, USE, JUMP, CROUCH, LIGHT, RELOAD
-	int top = 0;
+	// Corner buttons first, so buttons placed around FIRE can use its position.
 	for (int i = 0; i < NumButtons; i++)
 	{
-		if (i == 0) { ButtonX[i] = fx; ButtonY[i] = fy; }
-		else if (Buttons[i].primary)
+		const auto &b = Buttons[i];
+		switch (b.place)
 		{
-			float a = angles[i] * float(M_PI) / 180.f;
-			ButtonX[i] = fx + arc * cosf(a);
-			ButtonY[i] = fy + arc * sinf(a);
+		case Place::TopLeft:     ButtonX[i] = b.a * h;     ButtonY[i] = b.b * h; break;
+		case Place::TopRight:    ButtonX[i] = w - b.a * h; ButtonY[i] = b.b * h; break;
+		case Place::BottomLeft:  ButtonX[i] = b.a * h;     ButtonY[i] = h - b.b * h; break;
+		case Place::BottomRight: ButtonX[i] = w - b.a * h; ButtonY[i] = h - b.b * h; break;
+		default: break;
 		}
-		else if (Buttons[i].command == nullptr)
-		{
-			ButtonX[i] = h * 0.12f; ButtonY[i] = h * 0.09f;
-		}
-		else
-		{
-			ButtonX[i] = w - h * 0.16f - top * h * 0.125f; ButtonY[i] = h * 0.09f;
-			top++;
-		}
+	}
+	const float fx = FireIndex >= 0 ? ButtonX[FireIndex] : w - h * 0.42f;
+	const float fy = FireIndex >= 0 ? ButtonY[FireIndex] : h * 0.66f;
+	for (int i = 0; i < NumButtons; i++)
+	{
+		if (Buttons[i].place != Place::AroundFire) continue;
+		float a = Buttons[i].a * float(M_PI) / 180.f;
+		ButtonX[i] = fx + Buttons[i].b * h * cosf(a);
+		ButtonY[i] = fy + Buttons[i].b * h * sinf(a);
 	}
 }
 bool WasGui = true;
@@ -151,12 +239,11 @@ int HitButton(float px, float py, int w, int h)
 	return best;
 }
 
-bool CrouchLocked = false;
 // The game samples input once per tic. A press and release inside one tic would
 // cancel out, so a quick tap's release waits for the next tic.
 int TicCount = 0;
-int PressTic[NumButtons];
-bool ReleasePending[NumButtons];
+int PressTic[MaxButtons];
+bool ReleasePending[MaxButtons];
 
 // Press the key bound to a command, so the game sees a real key event (Selaco's
 // tooltips wait for a key bound to +use or +usereload). With no key bound, run
@@ -185,13 +272,12 @@ void SendCommand(const char *command, bool down)
 
 void PressButton(int i, bool down)
 {
-	// CROUCH locks: a tap crouches, the next tap stands up.
-	if (Buttons[i].command && !strcmp(Buttons[i].command, "+crouch"))
+	// A toggle (CROUCH by default): a tap holds it, the next tap lets go.
+	if (Buttons[i].toggle)
 	{
 		if (!down) return;
-		CrouchLocked = !CrouchLocked;
-		ButtonHeld[i] = CrouchLocked;
-		SendCommand("+crouch", CrouchLocked);
+		ButtonHeld[i] = !ButtonHeld[i];
+		SendCommand(Buttons[i].command.GetChars(), ButtonHeld[i]);
 		return;
 	}
 	if (ButtonHeld[i] == down) return;
@@ -201,13 +287,13 @@ void PressButton(int i, bool down)
 		PressTic[i] = TicCount;
 		ReleasePending[i] = false;
 	}
-	else if (b.command && b.command[0] == '+' && PressTic[i] == TicCount)
+	else if (b.command[0] == '+' && PressTic[i] == TicCount)
 	{
 		ReleasePending[i] = true;	// let go next tic
 		return;
 	}
 	ButtonHeld[i] = down;
-	if (b.command == nullptr)
+	if (b.command.CompareNoCase("menu") == 0)
 	{
 		event_t ev = {};
 		ev.type = down ? EV_KeyDown : EV_KeyUp;
@@ -216,7 +302,7 @@ void PressButton(int i, bool down)
 	}
 	else
 	{
-		SendCommand(b.command, down);
+		SendCommand(b.command.GetChars(), down);
 	}
 }
 
@@ -285,13 +371,13 @@ void I_TouchEvent(const SDL_Event &sev)
 		}
 
 		int b = HitButton(px, py, w, h);
-		if (b == 0)
+		if (b >= 0 && b == FireIndex)
 		{
 			f->role = Role::Button;
 			f->button = 0;
 			f->firePending = true;	// see FireHoldMs
 		}
-		else if (b > 0)
+		else if (b >= 0)
 		{
 			f->role = Role::Button;
 			f->button = b;
@@ -348,14 +434,14 @@ void I_TouchEvent(const SDL_Event &sev)
 				break;
 			}
 			int b = HitButton(px, py, w, h);
-			if (b != f->button && f->button != 0)
+			if (b != f->button && f->button != FireIndex)
 			{
 				// The thumb slid off: let go and keep looking with it.
 				PressButton(f->button, false);
 				f->role = Role::Look;
 				f->button = -1;
 			}
-			else if (f->button == 0)
+			else if (f->button == FireIndex)
 			{
 				float scale = 1600.f / h * touch_looksensitivity;
 				PostMouseMove(int(dx * scale), int(dy * scale));
@@ -376,15 +462,18 @@ void I_TouchEvent(const SDL_Event &sev)
 		break;
 	case Role::Button:
 		if (f->firePending)
-			PressButton(0, true);	// a quick tap on FIRE: one shot (released next tic)
+			PressButton(FireIndex, true);	// a quick tap on FIRE: one shot (released next tic)
 		PressButton(f->button, false);
 		break;
 	case Role::Look:
 		// A quick tap that barely moved fires once.
 		if (SDL_GetTicks() - f->downTime < 220 && f->travel < h * 0.02f)
 		{
-			PressButton(0, true);
-			PressButton(0, false);
+			if (FireIndex >= 0)
+			{
+				PressButton(FireIndex, true);
+				PressButton(FireIndex, false);
+			}
 		}
 		break;
 	default:
@@ -412,7 +501,7 @@ void I_TouchAddAxes(float axes[NUM_JOYAXIS])
 		if (f.role == Role::Button && f.firePending && SDL_GetTicks() - f.downTime >= FireHoldMs)
 		{
 			f.firePending = false;
-			PressButton(0, true);
+			PressButton(FireIndex, true);
 		}
 	}
 	if (GUICapture || !touch_controls) return;
@@ -462,9 +551,9 @@ void I_DrawTouchControls()
 		float r = b.radius * dh * ky, cx = ButtonX[i] * kx, cy = ButtonY[i] * ky;
 		FillCircle(cx, cy, r, ButtonHeld[i] ? PalEntry(255, 200, 210, 230) : PalEntry(255, 15, 18, 28), ButtonHeld[i] ? alpha * 1.6f : alpha);
 		FFont *font = NewSmallFont;
-		double ts = textScale * (b.primary ? 1.0 : 0.8);
-		double tw = font->StringWidth(b.label) * ts, th = font->GetHeight() * ts;
-		DrawText(twod, font, CR_WHITE, cx - tw / 2, cy - th / 2, b.label,
+		double ts = textScale * (b.radius >= 0.06f ? 1.0 : 0.8);
+		double tw = font->StringWidth(b.label.GetChars()) * ts, th = font->GetHeight() * ts;
+		DrawText(twod, font, CR_WHITE, cx - tw / 2, cy - th / 2, b.label.GetChars(),
 			DTA_ScaleX, ts, DTA_ScaleY, ts, DTA_Alpha, double(fminf(1.f, alpha * 2.5f)), TAG_DONE);
 	}
 
@@ -515,4 +604,12 @@ void I_GyroFrame()
 	ev.x = float(yaw / (16.0 * (m_yaw != 0 ? (float)m_yaw : 1.f)));
 	ev.y = float(pitch / (16.0 * (m_pitch != 0 ? (float)m_pitch : 1.f)));
 	if (ev.x != 0 || ev.y != 0) D_PostEvent(&ev);
+}
+
+CCMD(touch_reloadlayout)
+{
+	for (int i = 0; i < NumButtons; i++) if (!Buttons[i].toggle) PressButton(i, false);
+	LoadLayout();
+	LayoutW = LayoutH = 0;
+	Printf("Touch layout: %d buttons from %s\n", NumButtons, LayoutPath().GetChars());
 }
