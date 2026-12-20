@@ -30,7 +30,8 @@ CVAR(Float, touch_looksensitivity, 1.0f, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 CVAR(Float, touch_alpha, 0.35f, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 // Gyro aiming: turning or tilting the phone turns the view, this many times the real angle.
 CVAR(Bool, touch_gyro, true, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
-CVAR(Float, touch_gyrosensitivity, 2.5f, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
+CVAR(Bool, touch_gyroinvert, false, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
+CVAR(Float, touch_gyrosensitivity, 2.0f, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 EXTERN_CVAR(Float, m_yaw)
 EXTERN_CVAR(Float, m_pitch)
 
@@ -58,6 +59,7 @@ const TouchButton Buttons[] =
 	{ "JUMP",   "+jump",       0.074f, true  },
 	{ "CROUCH", "+crouch",     0.074f, true  },	// a toggle: see PressButton
 	{ "LIGHT",  "Toggle_Flashlight", 0.074f, true },
+	{ "RELOAD", "reload",      0.074f, true  },
 	{ "MENU",   nullptr,       0.050f, false },
 	{ "WPN",    "weapnext",    0.050f, false },
 	{ "MELEE",  "meleeButton", 0.050f, false },
@@ -97,8 +99,10 @@ void Layout(int w, int h)
 {
 	if (w == LayoutW && h == LayoutH) return;
 	LayoutW = w; LayoutH = h;
-	const float fx = w - h * 0.37f, fy = h * 0.73f, arc = h * 0.215f;
-	const float angles[] = { 0, 222, 180, 348, 306, 264 };	// FIRE, ALT, USE, JUMP, CROUCH, LIGHT; degrees from FIRE
+	const float fx = w - h * 0.42f, fy = h * 0.66f, arc = h * 0.215f;
+	// Degrees from FIRE (0 is to its right, 90 straight down). The space up and to
+	// the left of FIRE is left empty, for the thumb to look in.
+	const float angles[] = { 0, 195, 115, 370, 330, 290, 155 };	// FIRE, ALT, USE, JUMP, CROUCH, LIGHT, RELOAD
 	int top = 0;
 	for (int i = 0; i < NumButtons; i++)
 	{
@@ -503,7 +507,7 @@ void I_GyroFrame()
 	const double side = SDL_GetDisplayOrientation(0) == SDL_ORIENTATION_LANDSCAPE_FLIPPED ? -1 : 1;
 	const double toUnits = 65536.0 / (2 * M_PI) * touch_gyrosensitivity * dt;	// radians -> view-angle units
 	const double yaw = -side * rx * toUnits;	// positive turns right
-	const double pitch = side * ry * toUnits;	// positive looks up
+	const double pitch = -side * ry * toUnits * (touch_gyroinvert ? -1 : 1);	// positive looks up
 
 	// Sent as mouse motion, so menus, pause and the game's own input handlers apply.
 	event_t ev = {};
