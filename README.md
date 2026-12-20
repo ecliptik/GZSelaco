@@ -16,24 +16,24 @@ This is an unofficial native macOS arm64 port of [GZSelaco](https://github.com/T
 - Vulkan through MoltenVK, the fast renderer on a Mac, including HDR output (the "Enable HDR (Experimental)" video setting).
 - OpenGL works too, as a fallback: Selaco's BC7 textures, which Apple's OpenGL 4.1 can't read, are decoded on the CPU in the background.
 
-**Tuned for Apple GPUs.** Measured on an M1 Max MacBook Pro at the panel's native 3456x2168, with the same quality settings throughout:
+## Performance
 
-| | Before this port's tuning | Now |
-|---|---|---|
-| Normal play | about 65 fps | held at the display's 120 Hz with vsync: about 115 frames a second reach the screen, evenly paced |
-| Standing test, vsync off | about 65 fps | about 110 fps |
-| Heavy explosion smoke | about 30 fps, seen in play | about 70 fps in a summoned worst case; about 100 fps with dynamic resolution and a 90 fps target |
+**Mac:** on an M1 Max MacBook Pro at the panel's native 3456x2168:
+- Normal play holds the display's 120 Hz with vsync, with evenly paced frames.
+- With vsync off it runs at about 110 fps.
+- The worst case is heavy explosion smoke, at about 70 fps. With dynamic resolution and a 90 fps target it stays near 100.
+- Saving pauses the game for about 90 ms.
 
-What changed:
-- The CPU prepares the next frame while the GPU draws the current one: two frames in flight (`vk_framesinflight`, 2 by default on macOS) and no wait for the GPU after every frame (`vk_deferframewait`).
-- Metal command buffers are encoded as they are recorded, so the GPU starts sooner.
-- Smoke and other translucent sprites blend into one render target instead of three.
-- SSAO samples have a capped reach on screen (`gl_ssao_maxradius`, 0.1 of the screen height by default on macOS), which keeps the pass inside the GPU's cache: 1.2 ms instead of 3.3-4.5 ms. Set it to 0 for the stock look.
+**iPhone:** on an iPhone 16 at 2556x1179:
+- Play holds 60 fps with vsync, and the slowest 1% of frames run at 44-55 fps.
+- An effect's first appearance can cause a short hitch while its shader compiles. Compiled shaders are kept, so each one happens only once.
 
-**Smoother play**
-- Vsync is on by default on macOS (`vid_vsync`). Without it the game rendered more frames than the display showed, so some were dropped and others held for two or three refreshes. On a ProMotion display, frames slower than 120 Hz still go out at adaptive intervals instead of dropping to 60 fps. Turn it off for a fixed-refresh external monitor if you prefer.
-- Shorter save stalls: about 90 ms instead of two hitches of about 210 and 120 ms. Saves use lighter compression and the ARM CRC instructions.
-- Optional dynamic resolution, off by default (`vid_dynres 1` in the console). When frames fall below a target (`vid_dynres_fps`, 60 by default), mostly in heavy explosion smoke, the render scale drops for a moment (not below `vid_dynres_min`, 0.5) and comes back once there is room. In heavy smoke with a 90 fps target, frames went from 15 to 10 ms at 80% scale.
+**Settings worth knowing**, in the console or the ini:
+- `vid_vsync`, on by default on macOS. Turn it off for a fixed-refresh external monitor if you prefer.
+- `vid_dynres 1` lowers the render scale for a moment when frames fall below `vid_dynres_fps` (60 by default), but not below `vid_dynres_min` (0.5).
+- `gl_ssao_maxradius`, 0.1 of the screen height by default on macOS, limits how far ambient occlusion reaches, which keeps it fast. Set it to 0 for the stock look.
+- `vk_framesinflight`, 2 by default on Apple devices, is how many frames the CPU prepares ahead of the GPU.
+- `vid_fpslog 1` logs the average frame rate, the slowest 1% and any stalls every 5 seconds.
 
 ## You need your own copy of Selaco
 
@@ -75,6 +75,10 @@ The app icon in the repository is the engine's own. To use Dawn and the SELACO l
 ## iPhone (experimental)
 
 This fork also builds for iPhone. The build targets iOS 17 and later, and it was played on an iPhone 16 running iOS 27. It runs Vulkan through MoltenVK and holds 60 fps.
+
+![Selaco on an iPhone 16 with the touch controls: a move stick on the left half, the buttons around FIRE on the right, and quick actions along the top](docs/screenshots/iphone-play.jpg)
+
+![A firefight on the iPhone](docs/screenshots/iphone-fight.jpg)
 
 - **Controls:** a move stick on the left half of the screen, gyro aiming, and buttons around FIRE. You can change the layout by editing a text file on the phone.
 - **Controllers:** SDL's game controller support should handle them, but none has been tested.
