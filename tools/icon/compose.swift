@@ -1,4 +1,7 @@
-// compose.swift <art.png> <ios-out.png> <mac-out.png>
+// compose.swift <scene.png> <logo.png> <ios-out.png> <mac-out.png>
+// scene: the main menu key art (Graphics/main_menu/menu1, 3840x2160);
+// logo: the SELACO wordmark (Graphics/main_menu/SELOGO01, with its shadow).
+// The icon is a square crop of Dawn from the key art, the logo across its lower third.
 import Foundation
 import CoreGraphics
 import CoreImage
@@ -28,35 +31,38 @@ func ctx(_ s: Int) -> CGContext {
     CGContext(data: nil, width: s, height: s, bitsPerComponent: 8, bytesPerRow: 0, space: cs,
               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
 }
-// Dark navy, lighter behind her head; a faint warm glow low on the right, under the pistol.
-func background(_ c: CGContext, _ r: CGRect) {
-    let g = CGGradient(colorsSpace: cs, colors: [CGColor(srgbRed: 0.16, green: 0.25, blue: 0.38, alpha: 1),
-                                                CGColor(srgbRed: 0.03, green: 0.05, blue: 0.09, alpha: 1)] as CFArray,
-                       locations: [0, 1])!
-    c.drawRadialGradient(g, startCenter: CGPoint(x: r.midX - r.width * 0.08, y: r.minY + r.height * 0.62), startRadius: 0,
-                         endCenter: CGPoint(x: r.midX, y: r.midY), endRadius: r.width * 0.78,
-                         options: [.drawsAfterEndLocation])
-    let warm = CGGradient(colorsSpace: cs, colors: [CGColor(srgbRed: 0.95, green: 0.45, blue: 0.12, alpha: 0.22),
-                                                   CGColor(srgbRed: 0.95, green: 0.45, blue: 0.12, alpha: 0)] as CFArray,
-                          locations: [0, 1])!
-    c.drawRadialGradient(warm, startCenter: CGPoint(x: r.minX + r.width * 0.85, y: r.minY + r.height * 0.55), startRadius: 0,
-                         endCenter: CGPoint(x: r.minX + r.width * 0.85, y: r.minY + r.height * 0.55), endRadius: r.width * 0.45,
+
+let keyArt = load(args[1]), logo = load(args[2])
+// Dawn's head sits near (1900, 970) in the 3840x2160 key art; crop a square with
+// her head a third of the way down, scaled for other sizes of the art.
+let k = CGFloat(keyArt.width) / 3840
+let side = 760 * k
+let scene = keyArt.cropping(to: CGRect(x: 1900 * k - side / 2, y: 970 * k - side * 0.30,
+                                       width: side, height: side).integral)!
+
+// Fills r with the scene, darkens its bottom for the logo, and lays the logo over it.
+func compose(_ c: CGContext, _ r: CGRect) {
+    let sc = scaled(scene, to: r.width)
+    c.draw(sc, in: CGRect(x: r.minX, y: r.minY, width: r.width, height: r.width * CGFloat(sc.height) / CGFloat(sc.width)))
+    let shade = CGGradient(colorsSpace: cs, colors: [CGColor(srgbRed: 0.02, green: 0.03, blue: 0.08, alpha: 0.75),
+                                                    CGColor(srgbRed: 0.02, green: 0.03, blue: 0.08, alpha: 0)] as CFArray,
+                           locations: [0, 1])!
+    c.drawLinearGradient(shade, start: CGPoint(x: r.midX, y: r.minY), end: CGPoint(x: r.midX, y: r.minY + r.height * 0.55),
                          options: [])
+    let lw = r.width * 0.88
+    let lg = scaled(logo, to: lw)
+    let lh = lw * CGFloat(lg.height) / CGFloat(lg.width)
+    c.draw(lg, in: CGRect(x: r.midX - lw / 2, y: r.minY + r.height * 0.08, width: lw, height: lh))
 }
-let art = load(args[1])
 
 // iOS: opaque, full bleed; the system rounds the corners.
 do {
     let s = 1024, c = ctx(s), r = CGRect(x: 0, y: 0, width: s, height: s)
-    background(c, r)
-    let a = scaled(art, to: CGFloat(s))
-    c.draw(a, in: CGRect(x: 0, y: 0, width: a.width, height: a.height))
-    let opaque = c.makeImage()!
-    // Drop the alpha channel: App icons must be opaque.
+    compose(c, r)
     let o = CGContext(data: nil, width: s, height: s, bitsPerComponent: 8, bytesPerRow: 0, space: cs,
                       bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-    o.draw(opaque, in: r)
-    save(o.makeImage()!, args[2])
+    o.draw(c.makeImage()!, in: r)   // app icons must be opaque
+    save(o.makeImage()!, args[3])
 }
 // macOS: the standard 824 px rounded square inside 1024, with a soft shadow.
 do {
@@ -69,11 +75,8 @@ do {
     c.restoreGState()
     c.saveGState()
     c.addPath(path); c.clip()
-    background(c, box)
-    let a = scaled(art, to: box.width)
-    c.draw(a, in: CGRect(x: box.minX, y: box.minY, width: CGFloat(a.width), height: CGFloat(a.height)))
+    compose(c, box)
     c.restoreGState()
-    // A thin light edge, as macOS icons have.
     c.addPath(path); c.setStrokeColor(CGColor(gray: 1, alpha: 0.12)); c.setLineWidth(3); c.strokePath()
-    save(c.makeImage()!, args[3])
+    save(c.makeImage()!, args[4])
 }
