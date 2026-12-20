@@ -38,6 +38,9 @@
 #include "flatvertices.h"
 #include "hwrenderer/data/hw_viewpointbuffer.h"
 #include "hwrenderer/data/shaderuniforms.h"
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 
 CVAR(Int, vk_submit_size, 1000, 0);
 EXTERN_CVAR(Bool, r_skipmats)
@@ -612,7 +615,18 @@ void VkRenderStateMolten::Draw(int dt, int index, int count, bool apply)
 		else
 			ApplyVertexBuffers();
 
+#if TARGET_OS_SIMULATOR
+		// The simulator's Metal can't draw with a base vertex, so start the
+		// vertex buffer bindings at the fan's first vertex instead.
+		mVertexOffsets[0] += index;
+		mVertexOffsets[1] += index;
+		ApplyVertexBuffers();
+		mCommandBuffer->drawIndexed((count - 2) * 3, 1, 0, 0, 0);
+		mVertexOffsets[0] -= index;
+		mVertexOffsets[1] -= index;
+#else
 		mCommandBuffer->drawIndexed((count - 2) * 3, 1, 0, index, 0);
+#endif
 
 		mIndexBuffer = oldIndexBuffer;
 	}
