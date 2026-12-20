@@ -909,10 +909,12 @@ static void DrawOverlays()
 	NetUpdate ();
 #if defined(__APPLE__) && TARGET_OS_IPHONE
 	I_GyroFrame();
-	I_DrawTouchControls();
 #endif
 	C_DrawConsole ();
 	M_Drawer ();
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+	I_DrawTouchControls();	// after the menu, so BACK shows over the codex
+#endif
 	DrawRateStuff();
 	DrawLightmapStatus();
 	if (!hud_toggled)

@@ -21,6 +21,7 @@
 #include "v_font.h"
 #include "v_2ddrawer.h"
 #include "keydef.h"
+#include "d_gui.h"
 #include "c_bind.h"
 #include "version.h"
 
@@ -52,6 +53,8 @@ const char *DefaultLayout = R"(# Selaco touch controls layout.
 #   LABEL    the text on the button (no spaces).
 #   COMMAND  a console command or alias. "+name" buttons are held while
 #            touched; others run once per tap. "menu" opens the menu.
+#            "back" makes a button that shows only in menus and other
+#            full-screen panels (the codex), and goes back like Escape.
 #            The button presses a key bound to the command when there is
 #            one, so things that wait for a key (tooltips) see it.
 #   PLACE    where A and B measure from:
@@ -84,6 +87,8 @@ CROUCH  +crouch            topright     0.41  0.09   0.05   toggle
 MEDS    usemeds            topright     0.535 0.09   0.05
 CODEX   codex              topright     0.66  0.09   0.05
 MENU    menu               topright     0.785 0.09   0.05
+
+BACK    back               topleft      0.09  0.09   0.05
 )";
 
 enum class Place { TopLeft, TopRight, BottomLeft, BottomRight, AroundFire };
@@ -96,6 +101,7 @@ struct TouchButton
 	float a, b;			// see DefaultLayout
 	float radius;		// as a fraction of screen height
 	bool toggle;
+	bool menuOnly;		// "back": shown and pressed only in menus
 };
 
 constexpr int MaxButtons = 32;
@@ -132,7 +138,7 @@ int ParseLayout(const char *text)
 			Printf("touchlayout.txt: skipped \"%s\"\n", line.GetChars());
 			continue;
 		}
-		Buttons[n++] = { label, command, places[p].place, a, b, size, !stricmp(toggle, "toggle") };
+		Buttons[n++] = { label, command, places[p].place, a, b, size, !stricmp(toggle, "toggle"), !stricmp(command, "back") };
 	}
 	return n;
 }
@@ -157,6 +163,11 @@ void LoadLayout()
 	NumButtons = text.IsNotEmpty() ? ParseLayout(text.GetChars()) : 0;
 	if (NumButtons == 0)
 		NumButtons = ParseLayout(DefaultLayout);
+	// Layouts saved before BACK existed still get one, or the codex can't be closed.
+	bool hasBack = false;
+	for (int i = 0; i < NumButtons; i++) hasBack |= Buttons[i].menuOnly;
+	if (!hasBack && NumButtons < MaxButtons)
+		Buttons[NumButtons++] = { "BACK", "back", Place::TopLeft, 0.09f, 0.09f, 0.05f, false, true };
 	FireIndex = -1;
 	for (int i = 0; i < NumButtons && FireIndex < 0; i++)
 		if (Buttons[i].command.CompareNoCase("+attack") == 0) FireIndex = i;
@@ -226,13 +237,14 @@ void DrawableSize(int &w, int &h)
 
 float StickRadius(int h) { return h * 0.13f; }
 
-int HitButton(float px, float py, int w, int h)
+int HitButton(float px, float py, int w, int h, bool inMenu = false)
 {
 	Layout(w, h);
 	int best = -1;
 	float bestd = 1e9f;
 	for (int i = 0; i < NumButtons; i++)
 	{
+		if (Buttons[i].menuOnly != inMenu) continue;
 		float r = Buttons[i].radius * h * 1.05f;	// about the drawn circle, so a look drag beside one doesn't press it
 		float dx = px - ButtonX[i], dy = py - ButtonY[i], d = dx * dx + dy * dy;
 		if (d <= r * r && d < bestd) { best = i; bestd = d; }
@@ -361,6 +373,19 @@ void I_TouchEvent(const SDL_Event &sev)
 		f->downTime = SDL_GetTicks();
 		f->travel = 0;
 
+		if (GUICapture && touch_controls && HitButton(px, py, w, h, true) >= 0)
+		{
+			// BACK: Escape, as a keyboard sends it to menus.
+			f->role = Role::None;
+			event_t ev = {};
+			ev.type = EV_GUI_Event;
+			ev.subtype = EV_GUI_KeyDown;
+			ev.data1 = GK_ESCAPE;
+			D_PostEvent(&ev);
+			ev.subtype = EV_GUI_KeyUp;
+			D_PostEvent(&ev);
+			return;
+		}
 		if (GUICapture || !touch_controls)
 		{
 			// Only the first finger drives the pointer.
@@ -535,7 +560,8 @@ static void FillCircle(float cx, float cy, float r, PalEntry color, float alpha)
 
 void I_DrawTouchControls()
 {
-	if (GUICapture || !touch_controls || twod == nullptr) return;
+	if (!touch_controls || twod == nullptr) return;
+	const bool inMenu = GUICapture;
 
 	const int w = twod->GetWidth(), h = twod->GetHeight();
 	const float alpha = touch_alpha;
@@ -549,6 +575,7 @@ void I_DrawTouchControls()
 	for (int i = 0; i < NumButtons; i++)
 	{
 		const auto &b = Buttons[i];
+		if (b.menuOnly != inMenu) continue;
 		float r = b.radius * dh * ky, cx = ButtonX[i] * kx, cy = ButtonY[i] * ky;
 		FillCircle(cx, cy, r, ButtonHeld[i] ? PalEntry(255, 200, 210, 230) : PalEntry(255, 15, 18, 28), ButtonHeld[i] ? alpha * 1.6f : alpha);
 		FFont *font = NewSmallFont;
@@ -558,6 +585,7 @@ void I_DrawTouchControls()
 			DTA_ScaleX, ts, DTA_ScaleY, ts, DTA_Alpha, double(fminf(1.f, alpha * 2.5f)), TAG_DONE);
 	}
 
+	if (inMenu) return;
 	for (auto &f : Fingers)
 	{
 		if (f.role != Role::Move) continue;
