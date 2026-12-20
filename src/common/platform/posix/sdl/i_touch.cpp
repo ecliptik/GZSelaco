@@ -46,8 +46,8 @@ const TouchButton Buttons[] =
 	{ "FIRE",   "+attack",     0.110f, true  },
 	{ "ALT",    "+altattack",  0.068f, true  },
 	{ "USE",    "+usereload",  0.068f, true  },
-	{ "JUMP",   "+jump",       0.068f, true  },
-	{ "CROUCH", "+crouch",     0.058f, true  },	// a toggle: see PressButton
+	{ "JUMP",   "+jump",       0.058f, true  },
+	{ "CROUCH", "+crouch",     0.068f, true  },	// a toggle: see PressButton
 	{ "MENU",   nullptr,       0.050f, false },
 	{ "WPN",    "weapnext",    0.050f, false },
 	{ "MELEE",  "meleeButton", 0.050f, false },
@@ -85,7 +85,7 @@ void Layout(int w, int h)
 	if (w == LayoutW && h == LayoutH) return;
 	LayoutW = w; LayoutH = h;
 	const float fx = w - h * 0.37f, fy = h * 0.66f, arc = h * 0.235f;
-	const float angles[] = { 0, 228, 185, 272, 318 };	// FIRE, ALT, USE, JUMP, CROUCH; degrees from FIRE
+	const float angles[] = { 0, 228, 185, 318, 272 };	// FIRE, ALT, USE, JUMP, CROUCH; degrees from FIRE
 	int top = 0;
 	for (int i = 0; i < NumButtons; i++)
 	{
@@ -135,6 +135,11 @@ int HitButton(float px, float py, int w, int h)
 }
 
 bool CrouchLocked = false;
+// The game samples input once per tic. A press and release inside one tic would
+// cancel out, so a quick tap's release waits for the next tic.
+int TicCount = 0;
+int PressTic[NumButtons];
+bool ReleasePending[NumButtons];
 
 void PressButton(int i, bool down)
 {
@@ -148,8 +153,18 @@ void PressButton(int i, bool down)
 		return;
 	}
 	if (ButtonHeld[i] == down) return;
-	ButtonHeld[i] = down;
 	const auto &b = Buttons[i];
+	if (down)
+	{
+		PressTic[i] = TicCount;
+		ReleasePending[i] = false;
+	}
+	else if (b.command && b.command[0] == '+' && PressTic[i] == TicCount)
+	{
+		ReleasePending[i] = true;	// let go next tic
+		return;
+	}
+	ButtonHeld[i] = down;
 	if (b.command == nullptr)
 	{
 		event_t ev = {};
@@ -320,7 +335,16 @@ void I_TouchEvent(const SDL_Event &sev)
 
 void I_TouchAddAxes(float axes[NUM_JOYAXIS])
 {
-	// Called once per tic: let go of a tap-fire from the previous tic.
+	// Called once per tic: let go of quick taps from the previous tic.
+	TicCount++;
+	for (int i = 0; i < NumButtons; i++)
+	{
+		if (ReleasePending[i])
+		{
+			ReleasePending[i] = false;
+			PressButton(i, false);
+		}
+	}
 	if (TapFirePending && !ButtonHeld[0])
 	{
 		AddCommandString("-attack");
