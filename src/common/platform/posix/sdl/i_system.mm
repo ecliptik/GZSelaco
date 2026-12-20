@@ -1,8 +1,13 @@
 #include <CoreFoundation/CoreFoundation.h>
+#include <TargetConditionals.h>
 #include "SDL.h"
 
 void Mac_I_FatalError(const char* errortext)
 {
+#if TARGET_OS_IPHONE
+	SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Fatal Error", errortext, nullptr);
+	SDL_Quit();
+#else
 	// Close window or exit fullscreen and release mouse capture
 	SDL_Quit();
 
@@ -16,4 +21,5 @@ void Mac_I_FatalError(const char* errortext)
 			CFSTR( "Fatal Error" ), errorString, CFSTR( "Exit" ), NULL, NULL, &dummy );
 		CFRelease( errorString );
 	}
+#endif
 }

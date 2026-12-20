@@ -34,6 +34,9 @@
 */
 
 #include <dirent.h>
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 #include <sys/wait.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -305,7 +308,9 @@ int I_PickIWad (WadStuff *wads, int numwads, bool showwin, int defaultiwad, int&
 		return defaultiwad;
 	}
 
-#ifdef __APPLE__
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+	return defaultiwad; // one game, no picker on iOS
+#elif defined(__APPLE__)
 	return I_PickIWad_Cocoa (wads, numwads, showwin, defaultiwad);
 #else
 	return LauncherWindow::ExecModal(wads, numwads, defaultiwad, &autoloadflags, &extraArgs);
@@ -375,7 +380,9 @@ void I_OpenShellFolder(const char* infolder)
 	{
 		if (longsavemessages)
 			Printf("Opening folder: %s\n", infolder);
+#if !(defined(__APPLE__) && TARGET_OS_IPHONE)
 		std::system("xdg-open .");
+#endif
 		chdir(curdir);
 	}
 	else

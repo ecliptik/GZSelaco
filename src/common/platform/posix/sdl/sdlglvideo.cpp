@@ -33,6 +33,9 @@
 
 // HEADER FILES ------------------------------------------------------------
 
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 #include "i_module.h"
 #include "i_soundinternal.h"
 #include "i_system.h"
@@ -366,6 +369,11 @@ SDLVideo::SDLVideo ()
 		// vkEndCommandBuffer, instead of all of them inside vkQueueSubmit, measured
 		// 93 -> 100 fps on an M1 Max. An existing variable takes precedence.
 		setenv("MVK_CONFIG_PREFILL_METAL_COMMAND_BUFFERS", "1", 0);
+#if TARGET_OS_IPHONE
+		// The app embeds MoltenVK as a framework; point SDL at it so it doesn't look
+		// for vkGetInstanceProcAddr in the executable, where volk has a variable by that name.
+		setenv("SDL_VULKAN_LIBRARY", "@executable_path/Frameworks/MoltenVK.framework/MoltenVK", 0);
+#endif
 #endif
 		Priv::CreateWindow(SDL_WINDOW_VULKAN | SDL_WINDOW_HIDDEN | (vid_fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
 
@@ -689,7 +697,7 @@ int SystemGLFrameBuffer::GetClientHeight()
 
 void SystemGLFrameBuffer::SetVSync( bool vsync )
 {
-#if defined (__APPLE__)
+#if defined (__APPLE__) && !TARGET_OS_IPHONE
 	const GLint value = vsync ? 1 : 0;
 	CGLSetParameter( CGLGetCurrentContext(), kCGLCPSwapInterval, &value );
 #else

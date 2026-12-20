@@ -303,7 +303,9 @@ else()
 	set( DEB_C_FLAGS "" )
 
 
-	if( APPLE )
+	if( IOS )
+		set(CMAKE_OSX_DEPLOYMENT_TARGET "17.0")
+	elseif( APPLE )
 		set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13")
 		if( CMAKE_CXX_COMPILER_ID STREQUAL "GNU" )
 			# If we're compiling with a custom GCC on the Mac (which we know since g++-4.2 doesn't support C++11) statically link libgcc.

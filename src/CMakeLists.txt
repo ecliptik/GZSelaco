@@ -379,6 +379,8 @@ if( VPX_FOUND )
 	add_definitions( "-DUSE_LIBVPX=1" )
 	include_directories( SYSTEM "${VPX_INCLUDE_DIR}" )
 	set( PROJECT_LIBRARIES ${PROJECT_LIBRARIES} ${VPX_LIBRARIES} )
+elseif( IOS )
+	message( STATUS "libvpx not found: movies will not play" )
 else()
 	message( SEND_ERROR "Could not find libvpx" )
 endif()
@@ -473,6 +475,9 @@ elseif( APPLE )
 		set( OTHER_SYSTEM_SOURCES ${PLAT_WIN32_SOURCES} ${PLAT_COCOA_SOURCES} ${PLAT_UNIX_SOURCES} )
 	endif()
 
+	if( IOS )
+		list( REMOVE_ITEM PLAT_OSX_SOURCES common/platform/posix/osx/iwadpicker_cocoa.mm posix/osx/zdoom.icns )
+	endif()
 	set( SYSTEM_SOURCES ${SYSTEM_SOURCES} ${PLAT_POSIX_SOURCES} ${PLAT_OSX_SOURCES} )
 
 	set_source_files_properties( posix/osx/zdoom.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources )
@@ -1423,7 +1428,24 @@ if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
 		APPEND_STRING PROPERTY COMPILE_FLAGS " ${SSE2_ENABLE}" )
 endif()
 
-if( APPLE )
+if( IOS )
+	# SDL2's UIKit backend. MoltenVK is a dynamic framework copied into the app's
+	# Frameworks folder (volk and SDL dlopen it there); it can't be linked statically,
+	# as volk's function-pointer globals share the vk* names MoltenVK exports.
+	set( MOLTENVK_IOS_FRAMEWORK "" CACHE PATH "MoltenVK.framework for iOS (MoltenVK/dynamic/MoltenVK.xcframework/ios-arm64)" )
+	set( IOS_BUNDLE_ID "org.selaco.gzselaco" CACHE STRING "iOS bundle identifier" )
+	set( LINK_FRAMEWORKS "-framework UIKit -framework Foundation -framework CoreGraphics -framework QuartzCore -framework Metal -framework IOSurface -framework CoreVideo -framework CoreAudio -framework AudioToolbox -framework AVFoundation -framework CoreBluetooth -framework CoreMotion -framework CoreMIDI -framework OpenGLES -weak_framework GameController -weak_framework CoreHaptics")
+	target_link_libraries( zdoom c++ )
+	if( MOLTENVK_IOS_FRAMEWORK )
+		add_custom_command( TARGET zdoom POST_BUILD
+			COMMAND ${CMAKE_COMMAND} -E copy_directory "${MOLTENVK_IOS_FRAMEWORK}" "$<TARGET_BUNDLE_DIR:zdoom>/Frameworks/MoltenVK.framework"
+			VERBATIM )
+	endif()
+	set_target_properties(zdoom PROPERTIES
+		LINK_FLAGS "${LINK_FRAMEWORKS}"
+		MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/posix/ios/gzselaco-info.plist"
+		MACOSX_BUNDLE_GUI_IDENTIFIER "${IOS_BUNDLE_ID}" )
+elseif( APPLE )
 	set( LINK_FRAMEWORKS "-framework Cocoa -framework IOKit -framework OpenGL")
 
 	if( HAVE_VULKAN )
