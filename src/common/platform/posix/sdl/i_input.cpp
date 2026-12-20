@@ -30,7 +30,11 @@
 **---------------------------------------------------------------------------
 **
 */
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 #include <SDL.h>
+#include <SDL_vulkan.h>
 #include "m_argv.h"
 #include "v_video.h"
 
@@ -60,7 +64,11 @@ static void MousePointsToPixels(Uint32 windowID, int16_t &x, int16_t &y)
 	if (window == nullptr) return;
 	int w = 0, h = 0, pw = 0, ph = 0;
 	SDL_GetWindowSize(window, &w, &h);
-	SDL_GL_GetDrawableSize(window, &pw, &ph);
+	// A Vulkan window has no GL drawable: on iOS the GL call returns points.
+	if (SDL_GetWindowFlags(window) & SDL_WINDOW_VULKAN)
+		SDL_Vulkan_GetDrawableSize(window, &pw, &ph);
+	else
+		SDL_GL_GetDrawableSize(window, &pw, &ph);
 	if (w > 0 && h > 0 && pw > 0 && ph > 0)
 	{
 		x = int16_t(x * pw / w);
@@ -262,6 +270,10 @@ static void I_CheckNativeMouse ()
 	}
 }
 
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+void I_TouchEvent(const SDL_Event &sev);
+#endif
+
 void MessagePump (const SDL_Event &sev)
 {
 	// @Cockatrice - Translate XINPUT style gamepad controller buttons
@@ -373,6 +385,14 @@ void MessagePump (const SDL_Event &sev)
 			D_PostEvent(&event);
 		}
 		break;
+
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+	case SDL_FINGERDOWN:
+	case SDL_FINGERMOTION:
+	case SDL_FINGERUP:
+		I_TouchEvent(sev);
+		break;
+#endif
 
 	case SDL_MOUSEMOTION:
 		if (GUICapture)

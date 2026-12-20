@@ -1818,3 +1818,11 @@ bool VulkanRenderDevice::RaytracingEnabled()
 {
 	return vk_raytrace && device->SupportsExtension(VK_KHR_RAY_QUERY_EXTENSION_NAME);
 }
+
+// Saves the Vulkan pipeline cache now, if the Vulkan renderer is running.
+void I_SavePipelineCache()
+{
+	if (auto vk = dynamic_cast<VulkanRenderDevice *>(screen))
+		if (vk->GetRenderPassManager())
+			vk->GetRenderPassManager()->SaveCache();
+}

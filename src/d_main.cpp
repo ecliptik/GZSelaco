@@ -29,6 +29,9 @@
 // HEADER FILES ------------------------------------------------------------
 
 #ifdef _WIN32
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 #include <direct.h>
 #endif
 
@@ -896,9 +899,18 @@ static void DrawRateStuff()
 	}
 }
 
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+void I_DrawTouchControls();
+void I_GyroFrame();
+#endif
+
 static void DrawOverlays()
 {
 	NetUpdate ();
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+	I_GyroFrame();
+	I_DrawTouchControls();
+#endif
 	C_DrawConsole ();
 	M_Drawer ();
 	DrawRateStuff();
@@ -907,8 +919,40 @@ static void DrawOverlays()
 		FStat::PrintStat (twod);
 }
 
+// vid_fpslog: every 5 s, print the average fps, the 1% low and the worst frame.
+CVAR(Bool, vid_fpslog, false, 0)
+
+static void LogFrameTime()
+{
+	static uint64_t last = 0, windowStart = 0;
+	static TArray<float> frames;
+	if (!vid_fpslog) { last = 0; frames.Clear(); return; }
+	uint64_t now = I_nsTime();
+	if (last != 0)
+	{
+		float ms = (now - last) / 1e6f;
+		frames.Push(ms);
+		// Name long stalls right away, with what the game was doing.
+		if (ms > 200.f)
+			Printf("fpslog: stall %.0f ms (gamestate %d, map %s, level time %d)\n", ms, int(gamestate),
+				primaryLevel ? primaryLevel->MapName.GetChars() : "-", primaryLevel ? primaryLevel->maptime : 0);
+	}
+	else windowStart = now;
+	last = now;
+	if (now - windowStart < 5000000000ull || frames.Size() < 10) return;
+	double sum = 0;
+	for (float f : frames) sum += f;
+	std::sort(frames.begin(), frames.end());
+	float p99 = frames[frames.Size() * 99 / 100];
+	Printf("fpslog: %.1f fps avg, %.1f fps 1%% low, worst %.1f ms, %u frames\n",
+		frames.Size() * 1000.0 / sum, 1000.0 / p99, frames.Last(), frames.Size());
+	frames.Clear();
+	windowStart = now;
+}
+
 static void End2DAndUpdate()
 {
+	LogFrameTime();
 	twod->End();
 	CheckBench();
 	screen->Update();

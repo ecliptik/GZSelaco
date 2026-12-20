@@ -33,6 +33,9 @@
 
 // HEADER FILES ------------------------------------------------------------
 
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 #include "i_module.h"
 #include "i_soundinternal.h"
 #include "i_system.h"
@@ -187,7 +190,10 @@ namespace Priv
 		{
 			int pointsW = 0, pointsH = 0, pixelsW = 0, pixelsH = 0;
 			SDL_GetWindowSize(Priv::window, &pointsW, &pointsH);
-			SDL_GL_GetDrawableSize(Priv::window, &pixelsW, &pixelsH);
+			if (SDL_GetWindowFlags(Priv::window) & SDL_WINDOW_VULKAN)
+				SDL_Vulkan_GetDrawableSize(Priv::window, &pixelsW, &pixelsH);
+			else
+				SDL_GL_GetDrawableSize(Priv::window, &pixelsW, &pixelsH);
 			Printf("Window: %dx%d points, %dx%d pixels\n", pointsW, pointsH, pixelsW, pixelsH);
 
 			// Enforce minimum size limit
@@ -367,6 +373,11 @@ SDLVideo::SDLVideo ()
 		// vkEndCommandBuffer, instead of all of them inside vkQueueSubmit, measured
 		// 93 -> 100 fps on an M1 Max. An existing variable takes precedence.
 		setenv("MVK_CONFIG_PREFILL_METAL_COMMAND_BUFFERS", "1", 0);
+#if TARGET_OS_IPHONE
+		// The app embeds MoltenVK as a framework; point SDL at it so it doesn't look
+		// for vkGetInstanceProcAddr in the executable, where volk has a variable by that name.
+		setenv("SDL_VULKAN_LIBRARY", "@executable_path/Frameworks/MoltenVK.framework/MoltenVK", 0);
+#else
 		// A distributable app carries its own MoltenVK and driver file
 		// (tools/macos/make-dist.sh). Use only that one, so the loader doesn't
 		// also load a Homebrew copy (duplicate Objective-C classes).
@@ -386,6 +397,7 @@ SDLVideo::SDLVideo ()
 				SDL_SetHint("SDL_VULKAN_LIBRARY", "@executable_path/libvulkan.1.dylib");
 			}
 		}
+#endif
 #endif
 		Priv::CreateWindow(SDL_WINDOW_VULKAN | SDL_WINDOW_HIDDEN | (vid_fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
 
@@ -709,7 +721,7 @@ int SystemGLFrameBuffer::GetClientHeight()
 
 void SystemGLFrameBuffer::SetVSync( bool vsync )
 {
-#if defined (__APPLE__)
+#if defined (__APPLE__) && !TARGET_OS_IPHONE
 	const GLint value = vsync ? 1 : 0;
 	CGLSetParameter( CGLGetCurrentContext(), kCGLCPSwapInterval, &value );
 #else

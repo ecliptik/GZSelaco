@@ -379,6 +379,8 @@ if( VPX_FOUND )
 	add_definitions( "-DUSE_LIBVPX=1" )
 	include_directories( SYSTEM "${VPX_INCLUDE_DIR}" )
 	set( PROJECT_LIBRARIES ${PROJECT_LIBRARIES} ${VPX_LIBRARIES} )
+elseif( IOS )
+	message( STATUS "libvpx not found: movies will not play" )
 else()
 	message( SEND_ERROR "Could not find libvpx" )
 endif()
@@ -473,6 +475,10 @@ elseif( APPLE )
 		set( OTHER_SYSTEM_SOURCES ${PLAT_WIN32_SOURCES} ${PLAT_COCOA_SOURCES} ${PLAT_UNIX_SOURCES} )
 	endif()
 
+	if( IOS )
+		list( REMOVE_ITEM PLAT_OSX_SOURCES common/platform/posix/osx/iwadpicker_cocoa.mm posix/osx/zdoom.icns )
+		list( APPEND PLAT_OSX_SOURCES common/platform/posix/sdl/i_touch.cpp common/platform/posix/sdl/i_gyro.mm )
+	endif()
 	set( SYSTEM_SOURCES ${SYSTEM_SOURCES} ${PLAT_POSIX_SOURCES} ${PLAT_OSX_SOURCES} )
 
 	set_source_files_properties( posix/osx/zdoom.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources )
@@ -1423,7 +1429,41 @@ if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
 		APPEND_STRING PROPERTY COMPILE_FLAGS " ${SSE2_ENABLE}" )
 endif()
 
-if( APPLE )
+if( IOS )
+	# SDL2's UIKit backend. MoltenVK is a dynamic framework copied into the app's
+	# Frameworks folder (volk and SDL dlopen it there); it can't be linked statically,
+	# as volk's function-pointer globals share the vk* names MoltenVK exports.
+	set( MOLTENVK_IOS_FRAMEWORK "" CACHE PATH "MoltenVK.framework for iOS (MoltenVK/dynamic/MoltenVK.xcframework/ios-arm64)" )
+	set( IOS_BUNDLE_ID "org.selaco.gzselaco" CACHE STRING "iOS bundle identifier" )
+	set( LINK_FRAMEWORKS "-framework UIKit -framework Foundation -framework CoreGraphics -framework QuartzCore -framework Metal -framework IOSurface -framework CoreVideo -framework CoreAudio -framework AudioToolbox -framework AVFoundation -framework CoreBluetooth -framework CoreMotion -framework CoreMIDI -framework OpenGLES -weak_framework GameController -weak_framework CoreHaptics")
+	# Static libraries ZMusic needs on iOS (libsndfile with Ogg Vorbis), in link order.
+	set( IOS_EXTRA_LIBRARIES "" CACHE STRING "Extra static libraries for iOS, e.g. libsndfile.a;libvorbisenc.a;libvorbis.a;libogg.a" )
+	target_link_libraries( zdoom ${IOS_EXTRA_LIBRARIES} c++ )
+	set( OPENAL_IOS_LIBRARY "" CACHE FILEPATH "OpenAL Soft libopenal.1.dylib built for iOS" )
+	if( OPENAL_IOS_LIBRARY )
+		add_custom_command( TARGET zdoom POST_BUILD
+			COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_BUNDLE_DIR:zdoom>/Frameworks"
+			COMMAND cp -L "${OPENAL_IOS_LIBRARY}" "$<TARGET_BUNDLE_DIR:zdoom>/Frameworks/libopenal.1.dylib"
+			VERBATIM )
+	endif()
+	if( MOLTENVK_IOS_FRAMEWORK )
+		add_custom_command( TARGET zdoom POST_BUILD
+			COMMAND ${CMAKE_COMMAND} -E copy_directory "${MOLTENVK_IOS_FRAMEWORK}" "$<TARGET_BUNDLE_DIR:zdoom>/Frameworks/MoltenVK.framework"
+			VERBATIM )
+	endif()
+	# The app icon: compile the asset catalog into the bundle (Assets.car and the
+	# home-screen PNGs), as Xcode does. Info.plist names the icon (CFBundleIcons).
+	add_custom_command( TARGET zdoom POST_BUILD
+		COMMAND xcrun actool "${CMAKE_CURRENT_SOURCE_DIR}/posix/ios/Assets.xcassets"
+			--compile "$<TARGET_BUNDLE_DIR:zdoom>" --platform iphoneos --minimum-deployment-target 17.0
+			--target-device iphone --target-device ipad --app-icon AppIcon
+			--output-partial-info-plist "${CMAKE_CURRENT_BINARY_DIR}/actool-info.plist" --output-format human-readable-text
+		VERBATIM )
+	set_target_properties(zdoom PROPERTIES
+		LINK_FLAGS "${LINK_FRAMEWORKS}"
+		MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/posix/ios/gzselaco-info.plist"
+		MACOSX_BUNDLE_GUI_IDENTIFIER "${IOS_BUNDLE_ID}" )
+elseif( APPLE )
 	set( LINK_FRAMEWORKS "-framework Cocoa -framework IOKit -framework OpenGL")
 
 	if( HAVE_VULKAN )

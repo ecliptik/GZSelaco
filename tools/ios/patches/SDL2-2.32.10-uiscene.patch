@@ -1,0 +1,114 @@
+--- a/src/video/uikit/SDL_uikitappdelegate.h	2025-01-01 07:47:53
++++ b/src/video/uikit/SDL_uikitappdelegate.h	2026-12-20 00:02:24
+@@ -29,6 +29,14 @@
+ 
+ @end
+ 
++/* Scene lifecycle (required by iOS 27): the window scene SDL's windows attach to,
++ * or nil when the app has no UIApplicationSceneManifest. */
++extern UIWindowScene *UIKit_MainWindowScene;
++BOOL UIKit_UsesSceneLifecycle(void);
++
++@interface SDLUIKitSceneDelegate : UIResponder <UIWindowSceneDelegate>
++@end
++
+ @interface SDLUIKitDelegate : NSObject<UIApplicationDelegate>
+ 
+ + (id)sharedAppDelegate;
+--- a/src/video/uikit/SDL_uikitappdelegate.m	2025-01-01 07:47:53
++++ b/src/video/uikit/SDL_uikitappdelegate.m	2026-12-20 00:02:24
+@@ -46,6 +46,13 @@
+ #endif
+ 
+ static SDL_main_func forward_main;
++
++UIWindowScene *UIKit_MainWindowScene = nil;
++
++BOOL UIKit_UsesSceneLifecycle(void)
++{
++    return [[NSBundle mainBundle] objectForInfoDictionaryKey:@"UIApplicationSceneManifest"] != nil;
++}
+ static int forward_argc;
+ static char **forward_argv;
+ static int exit_status;
+@@ -447,7 +454,7 @@
+         vc = [[SDLLaunchScreenController alloc] initWithNibName:screenname bundle:bundle];
+     }
+ 
+-    if (vc.view) {
++    if (vc.view && !UIKit_UsesSceneLifecycle()) {
+         launchWindow = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
+ 
+         /* We don't want the launch window immediately hidden when a real SDL
+@@ -470,7 +477,10 @@
+                         SDL_IdleTimerDisabledChanged, NULL);
+ 
+     SDL_SetMainReady();
+-    [self performSelector:@selector(postFinishLaunch) withObject:nil afterDelay:0.0];
++    /* With the scene lifecycle, main starts once the window scene connects. */
++    if (!UIKit_UsesSceneLifecycle()) {
++        [self performSelector:@selector(postFinishLaunch) withObject:nil afterDelay:0.0];
++    }
+ 
+     return YES;
+ }
+@@ -526,6 +536,27 @@
+ #endif
+ 
+ @end
++
++@implementation SDLUIKitSceneDelegate
++
++- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)connectionOptions
++{
++    if (![scene isKindOfClass:[UIWindowScene class]] || UIKit_MainWindowScene != nil) {
++        return;
++    }
++    UIKit_MainWindowScene = (UIWindowScene *)scene;
++    [[SDLUIKitDelegate sharedAppDelegate] performSelector:@selector(postFinishLaunch) withObject:nil afterDelay:0.0];
++}
++
++- (void)sceneDidDisconnect:(UIScene *)scene
++{
++    if (scene == UIKit_MainWindowScene) {
++        UIKit_MainWindowScene = nil;
++    }
++}
++
++@end
++
+ 
+ #endif /* SDL_VIDEO_DRIVER_UIKIT */
+ 
+--- a/src/video/uikit/SDL_uikitmessagebox.m	2025-01-01 07:47:53
++++ b/src/video/uikit/SDL_uikitmessagebox.m	2026-12-20 00:02:41
+@@ -25,6 +25,7 @@
+ #include "SDL.h"
+ #include "SDL_uikitvideo.h"
+ #include "SDL_uikitwindow.h"
++#import "SDL_uikitappdelegate.h"
+ 
+ /* Display a UIKit message box */
+ 
+@@ -100,6 +101,9 @@
+ 
+     if (window == nil || window.rootViewController == nil) {
+         alertwindow = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
++        if (UIKit_MainWindowScene) {
++            alertwindow.windowScene = UIKit_MainWindowScene;
++        }
+         alertwindow.rootViewController = [UIViewController new];
+         alertwindow.windowLevel = UIWindowLevelAlert;
+ 
+--- a/src/video/uikit/SDL_uikitwindow.m	2025-01-01 07:47:53
++++ b/src/video/uikit/SDL_uikitwindow.m	2026-12-20 00:02:24
+@@ -208,6 +208,9 @@
+         /* ignore the size user requested, and make a fullscreen window */
+         /* !!! FIXME: can we have a smaller view? */
+         uiwindow = [[SDL_uikitwindow alloc] initWithFrame:data.uiscreen.bounds];
++        if (UIKit_MainWindowScene) {
++            uiwindow.windowScene = UIKit_MainWindowScene;
++        }
+ 
+         /* put the window on an external display if appropriate. */
+         if (data.uiscreen != [UIScreen mainScreen]) {

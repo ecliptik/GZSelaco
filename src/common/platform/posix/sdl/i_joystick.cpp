@@ -30,6 +30,9 @@
 **---------------------------------------------------------------------------
 **
 */
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 #include <SDL.h>
 
 #include "basics.h"
@@ -858,6 +861,10 @@ void I_GetAxes(float axes[NUM_JOYAXIS])
 	{
 		JoystickManager->AddAxes(axes);
 	}
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+	void I_TouchAddAxes(float axes[NUM_JOYAXIS]);
+	I_TouchAddAxes(axes);
+#endif
 }
 
 void I_ProcessJoysticks()

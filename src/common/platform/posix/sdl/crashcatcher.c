@@ -14,6 +14,12 @@
 #elif defined (__APPLE__) || defined (BSD)
 #include <signal.h>
 #endif
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#if TARGET_OS_IPHONE
+#define system(cmd) ((void)(cmd), -1) /* no shell on iOS */
+#endif
+#endif
 
 int I_FileAvailable(const char* filename);
 

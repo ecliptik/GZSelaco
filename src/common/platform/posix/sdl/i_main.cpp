@@ -35,6 +35,9 @@
 // HEADER FILES ------------------------------------------------------------
 
 #include <SDL.h>
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 #include <unistd.h>
 #include <signal.h>
 #include <new>
@@ -62,6 +65,9 @@
 extern "C" int cc_install_handlers(int, char**, int, int*, const char*, int(*)(char*, char*));
 
 #ifdef __APPLE__
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+void I_iOSSetupAudioSession();
+#endif
 void Mac_I_FatalError(const char* errortext);
 #endif
 
@@ -166,6 +172,26 @@ int main (int argc, char **argv)
 
 	setlocale (LC_ALL, "C");
 
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+	// Console output goes to a pipe when launched from Xcode/devicectl: flush per line.
+	setvbuf(stdout, nullptr, _IOLBF, 0);
+	// Play in landscape, and don't offer the accelerometer as a joystick.
+	SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+	SDL_SetHint(SDL_HINT_ACCELEROMETER_AS_JOYSTICK, "0");
+	// Touch is handled in i_touch.cpp (pointer in menus, sticks and buttons in play).
+	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+	I_iOSSetupAudioSession();
+	// iOS can end a backgrounded app without warning: save the pipeline cache
+	// as it goes, so shaders compiled this session needn't be rebuilt next time.
+	SDL_AddEventWatch([](void *, SDL_Event *ev) -> int {
+		if (ev->type == SDL_APP_DIDENTERBACKGROUND || ev->type == SDL_APP_TERMINATING)
+		{
+			void I_SavePipelineCache();
+			I_SavePipelineCache();
+		}
+		return 0;
+	}, nullptr);
+#endif
 	if (SDL_Init (0) < 0)
 	{
 		fprintf (stderr, "Could not initialize SDL:\n%s\n", SDL_GetError());

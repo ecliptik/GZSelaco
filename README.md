@@ -72,6 +72,15 @@ To make a self-contained app and DMG for other Macs, `tools/macos/make-dist.sh g
 
 The app icon in the repository is the engine's own. To use Dawn and the SELACO logo from the game's main menu instead, run `tools/icon/make-icons.sh /path/to/Selaco.ipk3` before building; it draws the icon from your copy of the game.
 
+## iPhone (experimental)
+
+This branch also builds for iPhone. The build targets iOS 17 and later, and it was played on an iPhone 16 running iOS 27. It runs Vulkan through MoltenVK and holds 60 fps.
+
+- **Controls:** a move stick on the left half of the screen, gyro aiming, and buttons around FIRE. You can change the layout by editing a text file on the phone.
+- **Controllers:** SDL's game controller support should handle them, but none has been tested.
+- **What you need:** your own developer signing and your own copy of the game data.
+- **How to build it:** see [tools/ios/README.md](tools/ios/README.md) for the steps, the dependency patches and the controls.
+
 ## Credits and license
 
 - Thanks to [CrowEater](https://github.com/CrowEater/GZSelaco) for the earlier unofficial Mac port, distributed by [Mac Source Ports](https://www.macsourceports.com/game/selaco).
