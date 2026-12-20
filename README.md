@@ -10,7 +10,7 @@ This is an unofficial native port of [GZSelaco](https://github.com/TheCockatrice
 
 No game data is included here. Buy Selaco (it's amazing) from its [Steam store page](https://store.steampowered.com/app/1592280/Selaco/) (more about the game is on the [official website](https://selacogame.com)). Steam has no Mac version, so copy `Selaco.ipk3` from the game folder of a Windows or Linux install, then:
 
-- **Mac:** put it in `~/Documents/Selaco-EA/` or `~/Library/Application Support/Selaco-EA/`.
+- **Mac:** put it in `~/Documents/Selaco-EA/` or `~/Library/Application Support/Selaco-EA/` (see [Setting it up](#setting-it-up)).
 - **iPhone:** put it in the app's `Selaco-EA` folder with the Files app, or with Finder when the phone is connected to a Mac.
 
 ## On the Mac
@@ -19,6 +19,28 @@ No game data is included here. Buy Selaco (it's amazing) from its [Steam store p
 - Renders at your display's full native resolution, in native macOS fullscreen.
 - Vulkan through MoltenVK, including HDR output (the "Enable HDR (Experimental)" video setting). OpenGL works too, as a fallback.
 - Sound, music and Vulkan work out of the box: OpenAL Soft, libsndfile, mpg123 and the Vulkan loader are bundled into the app at build time.
+- **Getting it:** there's no download here; [build it](#building-for-the-mac) and make the self-contained app with `tools/macos/make-dist.sh`. If you'd rather not build it, [Mac Source Ports](https://www.macsourceports.com/game/selaco) has a ready-made Apple silicon build of a sibling fork.
+
+### Setting it up
+
+1. Drag `Selaco.app` into your Applications folder.
+2. Put `Selaco.ipk3` in `~/Documents/Selaco-EA/`, creating the folder if needed. To keep the game file where it is instead of copying 3 GB, link it:
+   ```sh
+   mkdir -p ~/Documents/Selaco-EA
+   ln -s /path/to/Selaco/Selaco.ipk3 ~/Documents/Selaco-EA/Selaco.ipk3
+   ```
+3. Open Selaco. macOS asks whether Selaco may access your Documents folder: choose **Allow**, since the game keeps its saves and settings there too.
+
+"Cannot find a game IWAD (Selaco.ipk3)" means the file (or the link) isn't in `~/Documents/Selaco-EA/` or `~/Library/Application Support/Selaco-EA/`.
+
+### Playing on a TV with Steam Link
+
+Steam Link streams the Mac version to a TV, phone or tablet, with no extra work on the game's side.
+
+1. On the Mac, in Steam: **Games → Add a Non-Steam Game to My Library… → Browse…**, pick `/Applications/Selaco.app` and add it. Remote Play must be on (**Steam → Settings → Remote Play**).
+2. On the TV, install the Steam Link app (LG, Samsung and Android TVs have it in their app stores), open it, pick your Mac and enter the PIN it shows into Steam on the Mac.
+3. The first stream asks for **Screen Recording** and **Accessibility** permissions for Steam in **System Settings → Privacy & Security**, so it can capture the game and pass on your input.
+4. Pair a controller with the TV, then **Start Playing → Library → Selaco**. The Mac must stay awake and logged in; a wired network or 5 GHz Wi-Fi keeps the stream smooth.
 
 ## On the iPhone (experimental)
 

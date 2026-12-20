@@ -8,8 +8,13 @@ include the game: you need your own copy of Selaco.
 2. Copy Selaco.ipk3 from your Selaco game folder into one of:
      ~/Documents/Selaco-EA/
      ~/Library/Application Support/Selaco-EA/
-   (create the folder if it doesn't exist).
-3. Open Selaco.
+   (create the folder if it doesn't exist). To skip copying 3 GB, link it
+   instead, in Terminal:
+     ln -s /path/to/Selaco.ipk3 ~/Documents/Selaco-EA/Selaco.ipk3
+3. Open Selaco. When macOS asks whether Selaco may access your Documents
+   folder, choose Allow: the game keeps its saves and settings there.
+
+"Cannot find a game IWAD" means Selaco.ipk3 isn't in either folder.
 
 Requires macOS 27 or later and an Apple silicon Mac.
 
