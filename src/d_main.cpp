@@ -926,7 +926,15 @@ static void LogFrameTime()
 	static TArray<float> frames;
 	if (!vid_fpslog) { last = 0; frames.Clear(); return; }
 	uint64_t now = I_nsTime();
-	if (last != 0) frames.Push((now - last) / 1e6f);
+	if (last != 0)
+	{
+		float ms = (now - last) / 1e6f;
+		frames.Push(ms);
+		// Name long stalls right away, with what the game was doing.
+		if (ms > 200.f)
+			Printf("fpslog: stall %.0f ms (gamestate %d, map %s, level time %d)\n", ms, int(gamestate),
+				primaryLevel ? primaryLevel->MapName.GetChars() : "-", primaryLevel ? primaryLevel->maptime : 0);
+	}
 	else windowStart = now;
 	last = now;
 	if (now - windowStart < 5000000000ull || frames.Size() < 10) return;

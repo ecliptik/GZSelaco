@@ -44,10 +44,10 @@ struct TouchButton
 const TouchButton Buttons[] =
 {
 	{ "FIRE",   "+attack",     0.085f, true  },
-	{ "ALT",    "+altattack",  0.068f, true  },
-	{ "USE",    "+usereload",  0.068f, true  },
-	{ "JUMP",   "+jump",       0.058f, true  },
-	{ "CROUCH", "+crouch",     0.068f, true  },	// a toggle: see PressButton
+	{ "ALT",    "+altattack",  0.074f, true  },
+	{ "USE",    "+usereload",  0.074f, true  },
+	{ "JUMP",   "+jump",       0.074f, true  },
+	{ "CROUCH", "+crouch",     0.074f, true  },	// a toggle: see PressButton
 	{ "MENU",   nullptr,       0.050f, false },
 	{ "WPN",    "weapnext",    0.050f, false },
 	{ "MELEE",  "meleeButton", 0.050f, false },
@@ -84,7 +84,7 @@ void Layout(int w, int h)
 {
 	if (w == LayoutW && h == LayoutH) return;
 	LayoutW = w; LayoutH = h;
-	const float fx = w - h * 0.37f, fy = h * 0.73f, arc = h * 0.235f;
+	const float fx = w - h * 0.37f, fy = h * 0.73f, arc = h * 0.205f;
 	const float angles[] = { 0, 228, 185, 345, 300 };	// FIRE, ALT, USE, JUMP, CROUCH; degrees from FIRE
 	int top = 0;
 	for (int i = 0; i < NumButtons; i++)
@@ -127,7 +127,7 @@ int HitButton(float px, float py, int w, int h)
 	float bestd = 1e9f;
 	for (int i = 0; i < NumButtons; i++)
 	{
-		float r = Buttons[i].radius * h * 1.2f;	// a little slack around each button
+		float r = Buttons[i].radius * h * 1.05f;	// about the drawn circle, so a look drag beside one doesn't press it
 		float dx = px - ButtonX[i], dy = py - ButtonY[i], d = dx * dx + dy * dy;
 		if (d <= r * r && d < bestd) { best = i; bestd = d; }
 	}
@@ -295,8 +295,10 @@ void I_TouchEvent(const SDL_Event &sev)
 			int b = HitButton(px, py, w, h);
 			if (b != f->button && f->button != 0)
 			{
+				// The thumb slid off: let go and keep looking with it.
 				PressButton(f->button, false);
-				f->role = Role::None;
+				f->role = Role::Look;
+				f->button = -1;
 			}
 			else if (f->button == 0)
 			{
