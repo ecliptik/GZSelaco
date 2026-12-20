@@ -1,8 +1,8 @@
-# GZSelaco for macOS (Apple Silicon), unofficial
+# GZSelaco for macOS (Apple Silicon) and iPhone, unofficial
 
 This is an unofficial native macOS arm64 port of [GZSelaco](https://github.com/TheCockatrice/GZSelaco), the GZDoom-based engine that [Selaco](https://store.steampowered.com/app/1592280/Selaco/) runs on. It isn't made or supported by Altered Orbit Studios. Please don't send them bug reports about it.
 
-**Built with AI.** The changes on the `macos-arm64-public` branch were written by AI agents (Anthropic's Claude). A human directed the work and tested it by playing the game on an M1 Max MacBook Pro. Review the changes with that in mind.
+**Built with AI.** The changes in this fork were written by AI agents (Anthropic's Claude). A human directed the work and tested it by playing the game on an M1 Max MacBook Pro. Review the changes with that in mind.
 
 ## What it adds
 
@@ -53,7 +53,7 @@ cmake -S ZMusic -B ZMusic/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
 ninja -C ZMusic/build install
 
 # The engine
-git clone -b macos-arm64-public <this repository> gzselaco
+git clone <this repository> gzselaco
 cmake -S gzselaco -B gzselaco/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
       -DOSX_COCOA_BACKEND=OFF -DCMAKE_OSX_ARCHITECTURES=arm64 \
       -DCMAKE_PREFIX_PATH="$HOME/.local/zmusic;$(brew --prefix openal-soft);$(brew --prefix sdl2-compat)"
@@ -74,7 +74,7 @@ The app icon in the repository is the engine's own. To use Dawn and the SELACO l
 
 ## iPhone (experimental)
 
-This branch also builds for iPhone. The build targets iOS 17 and later, and it was played on an iPhone 16 running iOS 27. It runs Vulkan through MoltenVK and holds 60 fps.
+This fork also builds for iPhone. The build targets iOS 17 and later, and it was played on an iPhone 16 running iOS 27. It runs Vulkan through MoltenVK and holds 60 fps.
 
 - **Controls:** a move stick on the left half of the screen, gyro aiming, and buttons around FIRE. You can change the layout by editing a text file on the phone.
 - **Controllers:** SDL's game controller support should handle them, but none has been tested.

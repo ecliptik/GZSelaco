@@ -16,4 +16,4 @@ Requires macOS 27 or later and an Apple silicon Mac.
 This is not an official release and is not supported by Altered Orbit Studios.
 The engine is free software under the GNU General Public License, version 3;
 see the Licenses folder. The source code for this build is at
-https://github.com/ecliptik/GZSelaco (branch macos-arm64-public).
+https://github.com/ecliptik/GZSelaco.
