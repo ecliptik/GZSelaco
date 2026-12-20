@@ -38,6 +38,7 @@
 #include "i_system.h"
 #include "i_video.h"
 #include "m_argv.h"
+#include "cmdlib.h"
 #include "v_video.h"
 #include "version.h"
 #include "c_console.h"
@@ -366,6 +367,19 @@ SDLVideo::SDLVideo ()
 		// vkEndCommandBuffer, instead of all of them inside vkQueueSubmit, measured
 		// 93 -> 100 fps on an M1 Max. An existing variable takes precedence.
 		setenv("MVK_CONFIG_PREFILL_METAL_COMMAND_BUFFERS", "1", 0);
+		// A distributable app carries its own MoltenVK and driver file
+		// (tools/macos/make-dist.sh). Use only that one, so the loader doesn't
+		// also load a Homebrew copy (duplicate Objective-C classes).
+		if (char *base = SDL_GetBasePath())
+		{
+			FString icd = FString(base) + "vulkan/icd.d/MoltenVK_icd.json";
+			SDL_free(base);
+			if (FileExists(icd))
+			{
+				setenv("VK_DRIVER_FILES", icd.GetChars(), 0);
+				setenv("VK_ICD_FILENAMES", icd.GetChars(), 0);
+			}
+		}
 #endif
 		Priv::CreateWindow(SDL_WINDOW_VULKAN | SDL_WINDOW_HIDDEN | (vid_fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
 
