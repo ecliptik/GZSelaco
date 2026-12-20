@@ -66,7 +66,11 @@ Then run it with the game data:
 gzselaco/build/Selaco.app/Contents/MacOS/Selaco -iwad /path/to/Selaco/Selaco.ipk3
 ```
 
-The app links Homebrew's libraries in place, so it runs on the Mac that built it. It isn't packaged for handing to others. The build copies the license texts into `Selaco.app/Contents/Resources/licenses`.
+The app links Homebrew's libraries in place, so it runs on the Mac that built it. The build copies the license texts into `Selaco.app/Contents/Resources/licenses`.
+
+To make a self-contained app and DMG for other Macs, `tools/macos/make-dist.sh gzselaco/build dist` copies the libraries into the app, signs it with your Developer ID and notarizes it (see the script's header for the settings it needs).
+
+The app icon in the repository is the engine's own. To use Dawn and the SELACO logo from the game's main menu instead, run `tools/icon/make-icons.sh /path/to/Selaco.ipk3` before building; it draws the icon from your copy of the game.
 
 ## iPhone (experimental)
 
