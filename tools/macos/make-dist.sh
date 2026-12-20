@@ -125,7 +125,8 @@ $PB -c "Add :CFBundleDisplayName string Selaco" "$APP/Contents/Info.plist"
 $PB -c "Set :CFBundleIdentifier ${MAC_BUNDLE_ID:-org.selaco.gzselaco}" "$APP/Contents/Info.plist"
 if [ -n "${MAC_VERSION:-}" ]; then
 	$PB -c "Set :CFBundleShortVersionString $MAC_VERSION" "$APP/Contents/Info.plist"
-	$PB -c "Set :CFBundleVersion $MAC_VERSION" "$APP/Contents/Info.plist"
+	$PB -c "Delete :CFBundleVersion" "$APP/Contents/Info.plist" 2>/dev/null || true
+	$PB -c "Add :CFBundleVersion string $MAC_VERSION" "$APP/Contents/Info.plist"
 fi
 # The licenses travel with the app.
 ROOT=$(cd "$HERE/../.." && pwd)
