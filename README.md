@@ -24,7 +24,12 @@ No game data is included here. Get Selaco from its [Steam store page](https://st
 
 ![Selaco on an iPhone 16 with the touch controls: FIRE with ALT, MELEE, USE, JUMP, THROW, DASH and RELOAD around it, and MENU, CODEX, MEDS, CROUCH, LIGHT and WPN along the top](docs/screenshots/iphone-play.jpg)
 
-![A firefight on the iPhone](docs/screenshots/iphone-fight.jpg)
+<table>
+  <tr>
+    <td align="center" width="50%"><a href="docs/screenshots/iphone-corridor.jpg"><img src="docs/screenshots/iphone-corridor.jpg" alt="A corridor on the iPhone, with an enemy waiting at the far end" width="100%"></a></td>
+    <td align="center" width="50%"><a href="docs/screenshots/iphone-fight.jpg"><img src="docs/screenshots/iphone-fight.jpg" alt="A firefight on the iPhone at low health, with the DASH tutorial open and the buttons around FIRE" width="100%"></a></td>
+  </tr>
+</table>
 
 - Runs natively with Vulkan through MoltenVK, at 60 fps on an iPhone 16. It needs iOS 17 or later.
 - **Touch controls:** a move stick on the left half of the screen, gyro aiming, a FIRE button with the main actions around it (ALT, MELEE, USE, RELOAD, JUMP, DASH, THROW), and more along the top (MENU, CODEX for datapads, MEDS, CROUCH, LIGHT, WPN). In menus and the codex, a tap is a click and BACK in the top-left corner goes back. You can rearrange them; see [Changing the touch controls](#changing-the-touch-controls).
