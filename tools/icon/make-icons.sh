@@ -1,13 +1,23 @@
 #!/bin/sh
-# Rebuilds the macOS and iOS app icons from the game icon in src/win32/icon1.ico
-# (Selaco's own icon art, 256 px): the art on a dark navy background, as the
-# macOS rounded-square icon (src/posix/osx/zdoom.icns) and the opaque iOS icon
-# (src/posix/ios/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png).
+# Rebuilds the macOS and iOS app icons from Selaco's own art: Dawn cropped from
+# the main menu key art with the SELACO logo over it, both read from the game's
+# Selaco.ipk3. Writes the macOS rounded-square icon (src/posix/osx/zdoom.icns)
+# and the opaque iOS icon (src/posix/ios/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png).
+#   tools/icon/make-icons.sh /path/to/Selaco.ipk3
 set -eu
+IPK3=${1:?usage: make-icons.sh /path/to/Selaco.ipk3}
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-sips -s format png "$ROOT/src/win32/icon1.ico" --out "$T/art.png" > /dev/null
-swift "$ROOT/tools/icon/compose.swift" "$T/art.png" "$T/ios.png" "$T/mac.png"
+python3 -I - "$IPK3" "$T" <<'EOF'
+import sys, zipfile
+z = zipfile.ZipFile(sys.argv[1])
+for name, out in (('menu1.dds', 'scene.dds'), ('SELOGO01.dds', 'logo.dds')):
+    member = next(n for n in z.namelist() if n.replace('\\', '/').lower() == 'graphics/main_menu/' + name.lower())
+    open(sys.argv[2] + '/' + out, 'wb').write(z.read(member))
+EOF
+sips -s format png "$T/scene.dds" --out "$T/scene.png" > /dev/null
+sips -s format png "$T/logo.dds" --out "$T/logo.png" > /dev/null
+swift "$ROOT/tools/icon/compose.swift" "$T/scene.png" "$T/logo.png" "$T/ios.png" "$T/mac.png"
 mkdir -p "$T/icon.iconset"
 for s in 16 32 128 256 512; do
 	sips -z $s $s "$T/mac.png" --out "$T/icon.iconset/icon_${s}x${s}.png" > /dev/null
