@@ -80,9 +80,10 @@ CROUCH  +crouch            fire         10    0.215  0.074  toggle
 WPN     weapnext           topright     0.16  0.09   0.05
 MELEE   meleeButton        topright     0.285 0.09   0.05
 DASH    +DashMode          topright     0.41  0.09   0.05
-GADGET  useGadget          topright     0.535 0.09   0.05
+THROW   useGadget          topright     0.535 0.09   0.05
 MEDS    usemeds            topright     0.66  0.09   0.05
-MENU    menu               topright     0.785 0.09   0.05
+CODEX   codex              topright     0.785 0.09   0.05
+MENU    menu               topright     0.91  0.09   0.05
 )";
 
 enum class Place { TopLeft, TopRight, BottomLeft, BottomRight, AroundFire };
