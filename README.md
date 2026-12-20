@@ -4,7 +4,7 @@ This is an unofficial native port of [GZSelaco](https://github.com/TheCockatrice
 
 **Built with AI.** The changes in this fork were written by AI agents (Anthropic's Claude). A human directed the work and tested it by playing the game on an M1 Max MacBook Pro and an iPhone 16. Review the changes with that in mind.
 
-<p align="center"><a href="#you-need-your-own-copy-of-selaco">Your copy of Selaco</a> · <a href="#on-the-mac">On the Mac</a> · <a href="#on-the-iphone-experimental">On the iPhone</a> · <a href="#changing-the-touch-controls">Touch controls</a> · <a href="#performance">Performance</a> · <a href="#building-for-the-mac">Building for the Mac</a> · <a href="#building-for-iphone-and-ipad">Building for iPhone and iPad</a> · <a href="#credits-and-license">Credits and license</a></p>
+<p align="center"><a href="#you-need-your-own-copy-of-selaco">Your copy of Selaco</a> · <a href="#on-the-mac">On the Mac</a> · <a href="#on-the-iphone-experimental">On the iPhone</a> · <a href="#performance">Performance</a> · <a href="#building-for-the-mac">Building for the Mac</a> · <a href="#building-for-iphone-and-ipad">Building for iPhone and iPad</a> · <a href="#changing-the-touch-controls">Touch controls</a> · <a href="#credits-and-license">Credits and license</a></p>
 
 ## You need your own copy of Selaco
 
@@ -27,34 +27,9 @@ No game data is included here. Get Selaco from its [Steam store page](https://st
 ![A firefight on the iPhone](docs/screenshots/iphone-fight.jpg)
 
 - Runs natively with Vulkan through MoltenVK, at 60 fps on an iPhone 16. It needs iOS 17 or later.
-- **Touch controls:** a move stick on the left half of the screen, gyro aiming, a FIRE button with the main actions around it (ALT, MELEE, USE, RELOAD, JUMP, DASH, THROW), and more along the top (MENU, CODEX for datapads, MEDS, CROUCH, LIGHT, WPN). You can rearrange them; see below.
+- **Touch controls:** a move stick on the left half of the screen, gyro aiming, a FIRE button with the main actions around it (ALT, MELEE, USE, RELOAD, JUMP, DASH, THROW), and more along the top (MENU, CODEX for datapads, MEDS, CROUCH, LIGHT, WPN). You can rearrange them; see [Changing the touch controls](#changing-the-touch-controls).
 - **Controllers:** SDL's game controller support should handle them, but none has been tested yet.
 - **Getting it:** there's no App Store or TestFlight build. You build it and install it with your own Apple developer signing; see [Building for iPhone and iPad](#building-for-iphone-and-ipad).
-
-### Changing the touch controls
-
-The buttons are defined in a text file, `touchlayout.txt`. The game writes it with the default layout the first time it starts. Open it in the Files app (On My iPhone → Selaco → Selaco-EA), or in Finder while the phone is connected to a Mac.
-
-Each line is one button:
-
-```
-LABEL   COMMAND            PLACE        A     B      SIZE   [toggle]
-FIRE    +attack            bottomright  0.42  0.34   0.085
-MELEE   meleeButton        fire         242   0.215  0.074
-CROUCH  +crouch            topright     0.41  0.09   0.05   toggle
-```
-
-- **LABEL** is the text on the button, with no spaces.
-- **COMMAND** is any console command, such as the ones in Selaco's controls menu (`codex`, `useGadget`, `usemeds`, `+switchGadget`...). A command starting with `+` is held for as long as you touch the button; others run once per tap.
-- **PLACE** is where A and B are measured from:
-  - `topleft`, `topright`, `bottomleft` or `bottomright`: A is the distance from that side of the screen, and B the distance from the top or bottom edge.
-  - `fire`: around the FIRE button. A is an angle in degrees (0 is right of FIRE, 90 below, 180 left, 270 above), and B is the distance from FIRE's centre.
-- **SIZE** is the button's radius.
-- **toggle**, if present, makes a tap hold the button down until the next tap, as CROUCH does.
-
-Distances and sizes are fractions of the screen height. To swap two buttons, swap their PLACE, A, B and SIZE. Lines starting with `#` are ignored, and the left half of the screen always stays the move stick.
-
-Restart the game to apply your changes, or run `touch_reloadlayout` in the console. Delete the file to get the default layout back.
 
 ## Performance
 
@@ -130,6 +105,31 @@ tools/ios/deploy.sh                                 # signs the app and installs
 Then copy `Selaco.ipk3` into the app's `Selaco-EA` folder with the Files app, or with Finder while the device is connected.
 
 [tools/ios/README.md](tools/ios/README.md) has the details: the dependency patches, the touch controls and how to change their layout.
+
+### Changing the touch controls
+
+The buttons are defined in a text file, `touchlayout.txt`. The game writes it with the default layout the first time it starts. Open it in the Files app (On My iPhone → Selaco → Selaco-EA), or in Finder while the phone is connected to a Mac.
+
+Each line is one button:
+
+```
+LABEL   COMMAND            PLACE        A     B      SIZE   [toggle]
+FIRE    +attack            bottomright  0.42  0.34   0.085
+MELEE   meleeButton        fire         242   0.215  0.074
+CROUCH  +crouch            topright     0.41  0.09   0.05   toggle
+```
+
+- **LABEL** is the text on the button, with no spaces.
+- **COMMAND** is any console command, such as the ones in Selaco's controls menu (`codex`, `useGadget`, `usemeds`, `+switchGadget`...). A command starting with `+` is held for as long as you touch the button; others run once per tap.
+- **PLACE** is where A and B are measured from:
+  - `topleft`, `topright`, `bottomleft` or `bottomright`: A is the distance from that side of the screen, and B the distance from the top or bottom edge.
+  - `fire`: around the FIRE button. A is an angle in degrees (0 is right of FIRE, 90 below, 180 left, 270 above), and B is the distance from FIRE's centre.
+- **SIZE** is the button's radius.
+- **toggle**, if present, makes a tap hold the button down until the next tap, as CROUCH does.
+
+Distances and sizes are fractions of the screen height. To swap two buttons, swap their PLACE, A, B and SIZE. Lines starting with `#` are ignored, and the left half of the screen always stays the move stick.
+
+Restart the game to apply your changes, or run `touch_reloadlayout` in the console. Delete the file to get the default layout back.
 
 ## Credits and license
 
