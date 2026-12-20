@@ -31,15 +31,15 @@ No game data is included here. Get Selaco from its [Steam store page](https://st
 
 ## Performance
 
-**Mac:** on an M1 Max MacBook Pro at the panel's native 3456x2168:
-- Normal play holds the display's 120 Hz with vsync, with evenly paced frames.
-- With vsync off it runs at about 110 fps.
-- The worst case is heavy explosion smoke, at about 70 fps. With dynamic resolution and a 90 fps target it stays near 100.
-- Saving pauses the game for about 90 ms.
+| Device | Resolution | Vsync on | Vsync off | Heavy explosion smoke |
+|---|---|---|---|---|
+| MacBook Pro, M1 Max | 3456x2168 (native) | 120 fps, the display's limit, evenly paced | about 110 fps | about 70 fps; near 100 with dynamic resolution and a 90 fps target |
+| iPhone 16 (A18) | 2556x1179 (native) | 60 fps, the display's limit; the slowest 1% of frames at 44-55 fps | not measured yet | not measured yet |
+| iPad Pro 11-inch (M4), *estimate* | 2420x1668 (native) | *about 80-110 fps on the 120 Hz display* | *about 80-110 fps* | *about 50-60 fps* |
 
-**iPhone:** on an iPhone 16 at 2556x1179:
-- Play holds 60 fps with vsync, and the slowest 1% of frames run at 44-55 fps.
-- An effect's first appearance can cause a short hitch while its shader compiles. Compiled shaders are kept, so each one happens only once.
+The iPad row is a guess, not a measurement: it scales the Mac and iPhone results by GPU power and pixel count. Older iPads have slower GPUs; there, `vid_scalefactor` or dynamic resolution helps.
+
+On both the Mac and the iPhone, an effect's first appearance can cause a short hitch while its shader compiles. Compiled shaders are kept, so each one happens only once. Saving pauses the game for about 90 ms on the Mac.
 
 **Settings worth knowing**, in the console or the ini:
 - `vid_vsync`, on by default on macOS. Turn it off for a fixed-refresh external monitor if you prefer.
