@@ -11,6 +11,7 @@
 #include <SDL.h>
 #include <SDL_vulkan.h>
 #include <math.h>
+#include <algorithm>
 
 #include "c_cvars.h"
 #include "c_dispatch.h"
@@ -69,8 +70,9 @@ const char *DefaultLayout = R"(# Selaco touch controls layout.
 #
 # All distances and sizes are fractions of the screen height. The left half of
 # the screen is the move stick; a +attack button looks when dragged and fires
-# when held still. Lines starting with # are ignored. Delete this file to get
-# the default layout back.
+# when held still. On screens squarer than a phone's (an iPad), topright
+# buttons move closer to the corner so none reaches past the middle. Lines
+# starting with # are ignored. Delete this file to get the default layout back.
 
 FIRE    +attack            bottomright  0.42  0.34   0.085
 ALT     +altattack         fire         195   0.215  0.074
@@ -201,6 +203,17 @@ void Layout(int w, int h)
 	if (!LayoutLoaded) { LoadLayout(); LayoutW = 0; }
 	if (w == LayoutW && h == LayoutH) return;
 	LayoutW = w; LayoutH = h;
+	// On screens squarer than a phone's (an iPad), the top-right buttons could
+	// reach into the move-stick half: pull them towards the corner so none
+	// crosses the middle. Phone-shaped screens keep the layout as written.
+	float squeeze = 1.f;
+	for (int i = 0; i < NumButtons; i++)
+	{
+		const auto &b = Buttons[i];
+		if (b.place != Place::TopRight || b.menuOnly || b.a <= 0) continue;
+		if ((b.a + b.radius) * h > w * 0.5f)
+			squeeze = std::min(squeeze, std::max(0.f, (w * 0.5f - b.radius * h) / (b.a * h)));
+	}
 	// Corner buttons first, so buttons placed around FIRE can use its position.
 	for (int i = 0; i < NumButtons; i++)
 	{
@@ -208,7 +221,7 @@ void Layout(int w, int h)
 		switch (b.place)
 		{
 		case Place::TopLeft:     ButtonX[i] = b.a * h;     ButtonY[i] = b.b * h; break;
-		case Place::TopRight:    ButtonX[i] = w - b.a * h; ButtonY[i] = b.b * h; break;
+		case Place::TopRight:    ButtonX[i] = w - b.a * (b.menuOnly ? 1.f : squeeze) * h; ButtonY[i] = b.b * h; break;
 		case Place::BottomLeft:  ButtonX[i] = b.a * h;     ButtonY[i] = h - b.b * h; break;
 		case Place::BottomRight: ButtonX[i] = w - b.a * h; ButtonY[i] = h - b.b * h; break;
 		default: break;
