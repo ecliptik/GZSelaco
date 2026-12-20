@@ -32,6 +32,9 @@
 **
 */
 
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 #include <stdio.h>
 
 #include "gameconfigfile.h"
@@ -85,6 +88,12 @@ FGameConfigFile::FGameConfigFile ()
 #ifdef __APPLE__
 	FString user_docs, user_app_support, local_app_support;
 	M_GetMacSearchDirectories(user_docs, user_app_support, local_app_support);
+#if TARGET_OS_IPHONE
+	// iOS can move the app's data container to a new path when the app is
+	// reinstalled, so save these relative to $HOME, which follows it.
+	user_docs = "$HOME/Documents/" GAME_DIR;
+	user_app_support = "$HOME/Library/Application Support/" GAME_DIR;
+#endif
 #endif
 
 	FString pathname;

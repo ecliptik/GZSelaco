@@ -35,6 +35,9 @@
 // HEADER FILES ------------------------------------------------------------
 
 #include <SDL.h>
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 #include <unistd.h>
 #include <signal.h>
 #include <new>
@@ -166,6 +169,13 @@ int main (int argc, char **argv)
 
 	setlocale (LC_ALL, "C");
 
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+	// Console output goes to a pipe when launched from Xcode/devicectl: flush per line.
+	setvbuf(stdout, nullptr, _IOLBF, 0);
+	// Play in landscape, and don't offer the accelerometer as a joystick.
+	SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+	SDL_SetHint(SDL_HINT_ACCELEROMETER_AS_JOYSTICK, "0");
+#endif
 	if (SDL_Init (0) < 0)
 	{
 		fprintf (stderr, "Could not initialize SDL:\n%s\n", SDL_GetError());

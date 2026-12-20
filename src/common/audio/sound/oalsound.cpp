@@ -85,7 +85,12 @@ CVAR (Float, snd_interpeax_maxdistance, 256.0f, CVAR_ARCHIVE | CVAR_GLOBALCONFIG
 // User's library (like OpenAL Soft installed manually or via Homebrew) has precedence
 // over Apple's OpenAL framework which lacks several important features
 #define OPENALLIB1 "libopenal.1.dylib"
+#include <TargetConditionals.h>
+#if TARGET_OS_IPHONE // dlopen needs the full path to a system framework on iOS
+#define OPENALLIB2 "/System/Library/Frameworks/OpenAL.framework/OpenAL"
+#else
 #define OPENALLIB2 "OpenAL.framework/OpenAL"
+#endif
 #else // !__APPLE__
 #define OPENALLIB1 NicePath("$PROGDIR/" OPENALLIB).GetChars()
 #define OPENALLIB2 OPENALLIB
@@ -615,6 +620,11 @@ ALCdevice *OpenALSoundRenderer::InitDevice()
 
 void OpenALSoundRenderer::InitAudioFX()
 {
+	// The effect channels need EFX (Apple's OpenAL framework has none, and the
+	// function pointers would be unset).
+	if (!ALC.EXT_EFX || !alGenAuxiliaryEffectSlots || !alGenEffects)
+		return;
+
 	for (auto def : AudioFXChannelDefs)
 	{
 		OpenALEffectDef effectDef;
