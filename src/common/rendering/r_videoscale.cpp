@@ -185,10 +185,28 @@ CVAR(Bool, vid_dynres, true, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 #else
 CVAR(Bool, vid_dynres, false, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 #endif
+// 0: match the display (iOS only: 120 on ProMotion screens, 60 in Low Power
+// Mode or when hot); otherwise frames per second to hold.
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+int I_DisplayTargetFps();
+CUSTOM_CVAR(Int, vid_dynres_fps, 0, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
+#else
 CUSTOM_CVAR(Int, vid_dynres_fps, 60, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
+#endif
 {
+	if (self == 0) return;
 	if (self < 20) self = 20;
 	else if (self > 500) self = 500;
+}
+
+static int DynResTargetFps()
+{
+	if (vid_dynres_fps > 0) return vid_dynres_fps;
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+	return I_DisplayTargetFps();
+#else
+	return 60;
+#endif
 }
 CUSTOM_CVAR(Float, vid_dynres_min, 0.5f, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 {
@@ -271,7 +289,7 @@ void R_UpdateDynamicResolution(bool active)
 		return;
 
 	const double med = DynResMedian();
-	const double budget = 1000.0 / vid_dynres_fps;
+	const double budget = 1000.0 / DynResTargetFps();
 	const float minscale = vid_dynres_min;
 
 	// Did the last step down help? If not, undo it and back off, longer each time it keeps failing.
