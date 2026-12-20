@@ -1,20 +1,33 @@
-# GZSelaco for macOS (Apple Silicon) and iPhone, unofficial
+# GZSelaco for Apple silicon Macs and iPhone, unofficial
 
-This is an unofficial native macOS arm64 port of [GZSelaco](https://github.com/TheCockatrice/GZSelaco), the GZDoom-based engine that [Selaco](https://store.steampowered.com/app/1592280/Selaco/) runs on. It isn't made or supported by Altered Orbit Studios. Please don't send them bug reports about it.
+This is an unofficial native port of [GZSelaco](https://github.com/TheCockatrice/GZSelaco), the GZDoom-based engine that [Selaco](https://selacogame.com) runs on, for Apple silicon Macs and the iPhone. It isn't made or supported by Altered Orbit Studios. Please don't send them bug reports about it.
 
-**Built with AI.** The changes in this fork were written by AI agents (Anthropic's Claude). A human directed the work and tested it by playing the game on an M1 Max MacBook Pro. Review the changes with that in mind.
+**Built with AI.** The changes in this fork were written by AI agents (Anthropic's Claude). A human directed the work and tested it by playing the game on an M1 Max MacBook Pro and an iPhone 16. Review the changes with that in mind.
 
-## What it adds
+## You need your own copy of Selaco
 
-**Native on Apple Silicon**
-- Runs natively on arm64 Macs with the SDL backend, no Rosetta or translation layer. Savegames and settings go in the usual macOS places.
-- Renders at the Retina panel's full native resolution, with the mouse mapped to match.
-- Native macOS fullscreen, with no menu bar or title strip over the game.
+No game data is included here. Get Selaco from its [Steam store page](https://store.steampowered.com/app/1592280/Selaco/) (more about the game is on the [official website](https://selacogame.com)). Steam has no Mac version, so copy `Selaco.ipk3` from the game folder of a Windows or Linux install, then:
+
+- **Mac:** put it in `~/Documents/Selaco-EA/` or `~/Library/Application Support/Selaco-EA/`.
+- **iPhone:** put it in the app's `Selaco-EA` folder with the Files app, or with Finder when the phone is connected to a Mac.
+
+## On the Mac
+
+- Runs natively on Apple silicon, with no Rosetta. Savegames and settings go in the usual macOS places.
+- Renders at your display's full native resolution, in native macOS fullscreen.
+- Vulkan through MoltenVK, including HDR output (the "Enable HDR (Experimental)" video setting). OpenGL works too, as a fallback.
 - Sound, music and Vulkan work out of the box: OpenAL Soft, libsndfile, mpg123 and the Vulkan loader are bundled into the app at build time.
 
-**Vulkan and HDR through Metal**
-- Vulkan through MoltenVK, the fast renderer on a Mac, including HDR output (the "Enable HDR (Experimental)" video setting).
-- OpenGL works too, as a fallback: Selaco's BC7 textures, which Apple's OpenGL 4.1 can't read, are decoded on the CPU in the background.
+## On the iPhone (experimental)
+
+![Selaco on an iPhone 16 with the touch controls: a move stick on the left half, the buttons around FIRE on the right, and quick actions along the top](docs/screenshots/iphone-play.jpg)
+
+![A firefight on the iPhone](docs/screenshots/iphone-fight.jpg)
+
+- Runs natively with Vulkan through MoltenVK, at 60 fps on an iPhone 16. It needs iOS 17 or later.
+- **Touch controls:** a move stick on the left half of the screen, gyro aiming, a FIRE button with the other actions around it, and quick actions along the top. The layout is a text file you can edit on the phone.
+- **Controllers:** SDL's game controller support should handle them, but none has been tested yet.
+- **Getting it:** there's no App Store or TestFlight build. You build it and install it with your own Apple developer signing; see [tools/ios/README.md](tools/ios/README.md) for the steps.
 
 ## Performance
 
@@ -35,11 +48,7 @@ This is an unofficial native macOS arm64 port of [GZSelaco](https://github.com/T
 - `vk_framesinflight`, 2 by default on Apple devices, is how many frames the CPU prepares ahead of the GPU.
 - `vid_fpslog 1` logs the average frame rate, the slowest 1% and any stalls every 5 seconds.
 
-## You need your own copy of Selaco
-
-No game data is included here. Buy Selaco on Steam, and copy the game folder from a Windows or Linux install of it (Steam has no Mac depot). What you need is `Selaco.ipk3`.
-
-## Building
+## Building for the Mac
 
 You need Xcode's command line tools and [Homebrew](https://brew.sh).
 
@@ -71,19 +80,6 @@ The app links Homebrew's libraries in place, so it runs on the Mac that built it
 To make a self-contained app and DMG for other Macs, `tools/macos/make-dist.sh gzselaco/build dist` copies the libraries into the app, signs it with your Developer ID and notarizes it (see the script's header for the settings it needs).
 
 The app icon in the repository is the engine's own. To use Dawn and the SELACO logo from the game's main menu instead, run `tools/icon/make-icons.sh /path/to/Selaco.ipk3` before building; it draws the icon from your copy of the game.
-
-## iPhone (experimental)
-
-This fork also builds for iPhone. The build targets iOS 17 and later, and it was played on an iPhone 16 running iOS 27. It runs Vulkan through MoltenVK and holds 60 fps.
-
-![Selaco on an iPhone 16 with the touch controls: a move stick on the left half, the buttons around FIRE on the right, and quick actions along the top](docs/screenshots/iphone-play.jpg)
-
-![A firefight on the iPhone](docs/screenshots/iphone-fight.jpg)
-
-- **Controls:** a move stick on the left half of the screen, gyro aiming, and buttons around FIRE. You can change the layout by editing a text file on the phone.
-- **Controllers:** SDL's game controller support should handle them, but none has been tested.
-- **What you need:** your own developer signing and your own copy of the game data.
-- **How to build it:** see [tools/ios/README.md](tools/ios/README.md) for the steps, the dependency patches and the controls.
 
 ## Credits and license
 
