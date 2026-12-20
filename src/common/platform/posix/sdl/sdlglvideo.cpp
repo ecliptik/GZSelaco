@@ -118,6 +118,10 @@ CCMD(vid_list_sdl_render_drivers)
 
 // PRIVATE DATA DEFINITIONS ------------------------------------------------
 
+#if defined(__APPLE__) && !TARGET_OS_IPHONE
+void I_MacStyleWindow(SDL_Window *window);
+#endif
+
 namespace Priv
 {
 	SDL_Window *window;
@@ -188,6 +192,9 @@ namespace Priv
 
 		if (Priv::window != nullptr)
 		{
+#if defined(__APPLE__) && !TARGET_OS_IPHONE
+			I_MacStyleWindow(Priv::window);
+#endif
 			int pointsW = 0, pointsH = 0, pixelsW = 0, pixelsH = 0;
 			SDL_GetWindowSize(Priv::window, &pointsW, &pointsH);
 			if (SDL_GetWindowFlags(Priv::window) & SDL_WINDOW_VULKAN)
