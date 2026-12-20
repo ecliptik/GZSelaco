@@ -47,7 +47,7 @@ const TouchButton Buttons[] =
 	{ "ALT",    "+altattack",  0.068f, true  },
 	{ "USE",    "+usereload",  0.068f, true  },
 	{ "JUMP",   "+jump",       0.068f, true  },
-	{ "CROUCH", "+crouch",     0.058f, true  },
+	{ "CROUCH", "+crouch",     0.058f, true  },	// a toggle: see PressButton
 	{ "MENU",   nullptr,       0.050f, false },
 	{ "WPN",    "weapnext",    0.050f, false },
 	{ "MELEE",  "meleeButton", 0.050f, false },
@@ -84,8 +84,8 @@ void Layout(int w, int h)
 {
 	if (w == LayoutW && h == LayoutH) return;
 	LayoutW = w; LayoutH = h;
-	const float fx = w - h * 0.27f, fy = h * 0.74f, arc = h * 0.235f;
-	const float angles[] = { 0, 185, 228, 272, 318 };	// degrees, from FIRE; 0 is unused
+	const float fx = w - h * 0.37f, fy = h * 0.66f, arc = h * 0.235f;
+	const float angles[] = { 0, 228, 185, 272, 318 };	// FIRE, ALT, USE, JUMP, CROUCH; degrees from FIRE
 	int top = 0;
 	for (int i = 0; i < NumButtons; i++)
 	{
@@ -134,8 +134,19 @@ int HitButton(float px, float py, int w, int h)
 	return best;
 }
 
+bool CrouchLocked = false;
+
 void PressButton(int i, bool down)
 {
+	// CROUCH locks: a tap crouches, the next tap stands up.
+	if (Buttons[i].command && !strcmp(Buttons[i].command, "+crouch"))
+	{
+		if (!down) return;
+		CrouchLocked = !CrouchLocked;
+		ButtonHeld[i] = CrouchLocked;
+		AddCommandString(CrouchLocked ? "+crouch" : "-crouch");
+		return;
+	}
 	if (ButtonHeld[i] == down) return;
 	ButtonHeld[i] = down;
 	const auto &b = Buttons[i];
@@ -160,6 +171,7 @@ void PressButton(int i, bool down)
 
 void ReleaseAll()
 {
+	// Held buttons let go; a locked crouch stays.
 	for (int i = 0; i < NumButtons; i++) PressButton(i, false);
 	for (auto &f : Fingers) f.role = Role::None;
 }
