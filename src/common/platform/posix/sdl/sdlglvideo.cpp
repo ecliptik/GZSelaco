@@ -189,7 +189,10 @@ namespace Priv
 		{
 			int pointsW = 0, pointsH = 0, pixelsW = 0, pixelsH = 0;
 			SDL_GetWindowSize(Priv::window, &pointsW, &pointsH);
-			SDL_GL_GetDrawableSize(Priv::window, &pixelsW, &pixelsH);
+			if (SDL_GetWindowFlags(Priv::window) & SDL_WINDOW_VULKAN)
+				SDL_Vulkan_GetDrawableSize(Priv::window, &pixelsW, &pixelsH);
+			else
+				SDL_GL_GetDrawableSize(Priv::window, &pixelsW, &pixelsH);
 			Printf("Window: %dx%d points, %dx%d pixels\n", pointsW, pointsH, pixelsW, pixelsH);
 
 			// Enforce minimum size limit
