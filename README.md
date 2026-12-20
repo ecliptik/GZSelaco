@@ -4,6 +4,8 @@ This is an unofficial native port of [GZSelaco](https://github.com/TheCockatrice
 
 **Built with AI.** The changes in this fork were written by AI agents (Anthropic's Claude). A human directed the work and tested it by playing the game on an M1 Max MacBook Pro and an iPhone 16. Review the changes with that in mind.
 
+<p align="center"><a href="#you-need-your-own-copy-of-selaco">Your copy of Selaco</a> · <a href="#on-the-mac">On the Mac</a> · <a href="#on-the-iphone-experimental">On the iPhone</a> · <a href="#changing-the-touch-controls">Touch controls</a> · <a href="#performance">Performance</a> · <a href="#building-for-the-mac">Building for the Mac</a> · <a href="#building-for-iphone-and-ipad">Building for iPhone and iPad</a> · <a href="#credits-and-license">Credits and license</a></p>
+
 ## You need your own copy of Selaco
 
 No game data is included here. Get Selaco from its [Steam store page](https://store.steampowered.com/app/1592280/Selaco/) (more about the game is on the [official website](https://selacogame.com)). Steam has no Mac version, so copy `Selaco.ipk3` from the game folder of a Windows or Linux install, then:
@@ -20,7 +22,7 @@ No game data is included here. Get Selaco from its [Steam store page](https://st
 
 ## On the iPhone (experimental)
 
-![Selaco on an iPhone 16 with the touch controls: a move stick on the left half, the buttons around FIRE on the right, and quick actions along the top](docs/screenshots/iphone-play.jpg)
+![Selaco on an iPhone 16 with the touch controls: FIRE with ALT, MELEE, USE, JUMP, THROW, DASH and RELOAD around it, and MENU, CODEX, MEDS, CROUCH, LIGHT and WPN along the top](docs/screenshots/iphone-play.jpg)
 
 ![A firefight on the iPhone](docs/screenshots/iphone-fight.jpg)
 
