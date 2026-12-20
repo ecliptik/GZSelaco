@@ -27,7 +27,7 @@ No game data is included here. Get Selaco from its [Steam store page](https://st
 ![A firefight on the iPhone](docs/screenshots/iphone-fight.jpg)
 
 - Runs natively with Vulkan through MoltenVK, at 60 fps on an iPhone 16. It needs iOS 17 or later.
-- **Touch controls:** a move stick on the left half of the screen, gyro aiming, a FIRE button with the main actions around it (ALT, MELEE, USE, RELOAD, JUMP, DASH, THROW), and more along the top (MENU, CODEX for datapads, MEDS, CROUCH, LIGHT, WPN). You can rearrange them; see [Changing the touch controls](#changing-the-touch-controls).
+- **Touch controls:** a move stick on the left half of the screen, gyro aiming, a FIRE button with the main actions around it (ALT, MELEE, USE, RELOAD, JUMP, DASH, THROW), and more along the top (MENU, CODEX for datapads, MEDS, CROUCH, LIGHT, WPN). In menus and the codex, a tap is a click and BACK in the top-left corner goes back. You can rearrange them; see [Changing the touch controls](#changing-the-touch-controls).
 - **Controllers:** SDL's game controller support should handle them, but none has been tested yet.
 - **Getting it:** there's no App Store or TestFlight build. You build it and install it with your own Apple developer signing; see [Building for iPhone and iPad](#building-for-iphone-and-ipad).
 
@@ -126,6 +126,8 @@ CROUCH  +crouch            topright     0.41  0.09   0.05   toggle
   - `fire`: around the FIRE button. A is an angle in degrees (0 is right of FIRE, 90 below, 180 left, 270 above), and B is the distance from FIRE's centre.
 - **SIZE** is the button's radius.
 - **toggle**, if present, makes a tap hold the button down until the next tap, as CROUCH does.
+
+A button with the command `back` shows only in menus and the codex, and goes back like Escape. If your file has none, the game adds one in the top-left corner.
 
 Distances and sizes are fractions of the screen height. To swap two buttons, swap their PLACE, A, B and SIZE. Lines starting with `#` are ignored, and the left half of the screen always stays the move stick.
 

@@ -33,7 +33,7 @@ Copy the game data to the app's Documents folder, for example with `xcrun device
 
 These are in `src/common/platform/posix/sdl/i_touch.cpp` and `i_gyro.mm`.
 
-- **In menus,** a tap is a click.
+- **In menus,** a tap is a click. BACK, in the top-left corner, goes back like Escape; it's the only way out of the codex and other full-screen panels.
 - **In play:**
   - the left half of the screen is a floating move stick;
   - turning and tilting the phone aims (gyro, CoreMotion);
