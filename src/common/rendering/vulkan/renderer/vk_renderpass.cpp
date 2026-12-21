@@ -36,12 +36,24 @@
 #include "v_2ddrawer.h"
 #include "i_specialpaths.h"
 #include "cmdlib.h"
+#include "c_cvars.h"
+#include "c_dispatch.h"
+#include "version.h"
+#include "textures.h"
+#include <chrono>
+#include <thread>
+#include <atomic>
+
+// Create the pipelines recorded in earlier sessions when the renderer starts
+// (and after a resize or MSAA change), so play doesn't stall to compile them.
+CVAR(Bool, vk_pipeline_prewarm, true, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 
 VkRenderPassManager::VkRenderPassManager(VulkanRenderDevice* fb) : fb(fb)
 {
 	FString path = M_GetCachePath(true);
 	CreatePath(path.GetChars());
 	CacheFilename = path + "/pipelinecache.zdpc";
+	KeysFilename = path + "/pipelinekeys.zdpk";
 
 	PipelineCacheBuilder builder;
 	builder.DebugName("PipelineCache");
@@ -75,6 +87,7 @@ VkRenderPassManager::~VkRenderPassManager()
 // it without the renderer shutting down.
 void VkRenderPassManager::SaveCache()
 {
+	SavePipelineKeys();
 	try
 	{
 		auto data = PipelineCache->GetCacheData();
@@ -91,6 +104,7 @@ void VkRenderPassManager::RenderBuffersReset()
 {
 	RenderPassSetup.clear();
 	PPRenderPassSetup.clear();
+	PrewarmPending = true;
 }
 
 VkRenderPassSetup *VkRenderPassManager::GetRenderPass(const VkRenderPassKey &key)
@@ -141,7 +155,248 @@ int VkRenderPassManager::GetVertexFormat(int numBindingPoints, int numAttributes
 
 VkVertexFormat *VkRenderPassManager::GetVertexFormat(int index)
 {
+	if (index < 0 || (size_t)index >= VertexFormats.size())
+		return nullptr;
 	return &VertexFormats[index];
+}
+
+/////////////////////////////////////////////////////////////////////////////
+// Pipeline pre-creation
+
+// The list holds shader and vertex format indices, so it is only good for the
+// build and the shader set that wrote it.
+uint64_t VkRenderPassManager::GetPipelineKeysSignature()
+{
+	uint64_t hash = 14695981039346656037ull; // FNV-1a
+	auto add = [&](const void *data, size_t size)
+	{
+		for (size_t i = 0; i < size; i++)
+			hash = (hash ^ ((const uint8_t*)data)[i]) * 1099511628211ull;
+	};
+	auto addstr = [&](const char *str) { add(str, strlen(str) + 1); };
+
+	uint32_t sizes[] = { 1, (uint32_t)sizeof(VkRenderPassKey), (uint32_t)sizeof(VkPipelineKey), (uint32_t)sizeof(FVertexBufferAttribute) };
+	add(sizes, sizeof(sizes));
+	addstr(GetVersionString());
+	addstr(GetGitHash());
+	const auto &props = fb->device->PhysicalDevice.Properties.Properties;
+	add(&props.vendorID, sizeof(props.vendorID));
+	add(&props.deviceID, sizeof(props.deviceID));
+	add(&props.driverVersion, sizeof(props.driverVersion));
+	for (const auto &shader : usershaders)
+	{
+		addstr(shader.shader.GetChars());
+		addstr(shader.defines.GetChars());
+		int type = (int)shader.shaderType;
+		add(&type, sizeof(type));
+	}
+	return hash;
+}
+
+void VkRenderPassManager::LoadPipelineKeys()
+{
+	PipelineKeysSignature = GetPipelineKeysSignature();
+	PipelineKeysLoaded = true;
+
+	try
+	{
+		FileReader fr;
+		if (!fr.OpenFile(KeysFilename.GetChars()))
+			return;
+
+		char magic[4];
+		uint64_t signature;
+		uint32_t numFormats, numPipelines;
+		if (fr.Read(magic, 4) != 4 || memcmp(magic, "ZDPK", 4) != 0 ||
+			fr.Read(&signature, 8) != 8 || signature != PipelineKeysSignature ||
+			fr.Read(&numFormats, 4) != 4 || numFormats > 256)
+			return;
+
+		// File vertex format index -> this session's index
+		std::vector<int> formatMap;
+		for (uint32_t i = 0; i < numFormats; i++)
+		{
+			int32_t header[3]; // binding points, stride, attributes
+			if (fr.Read(header, sizeof(header)) != sizeof(header) || header[0] < 0 || header[0] > VATTR_MAX || header[1] < 0 || header[2] < 0 || header[2] > VATTR_MAX)
+				return;
+			FVertexBufferAttribute attrs[VATTR_MAX];
+			if (fr.Read(attrs, sizeof(FVertexBufferAttribute) * header[2]) != (FileReader::Size)(sizeof(FVertexBufferAttribute) * header[2]))
+				return;
+			bool valid = true;
+			for (int j = 0; j < header[2]; j++)
+				valid = valid && attrs[j].binding >= 0 && attrs[j].binding < header[0] && attrs[j].location >= 0 && attrs[j].location < VATTR_MAX &&
+					attrs[j].format >= 0 && attrs[j].format <= VFmt_Byte4_UInt;
+			formatMap.push_back(valid ? GetVertexFormat(header[0], header[2], header[1], attrs) : -1);
+		}
+
+		if (fr.Read(&numPipelines, 4) != 4 || numPipelines > MaxRecordedPipelines)
+			return;
+		for (uint32_t i = 0; i < numPipelines; i++)
+		{
+			RecordedPipeline entry;
+			if (fr.Read(&entry, sizeof(entry)) != sizeof(entry))
+				return;
+			if (entry.Key.VertexFormat < 0 || (size_t)entry.Key.VertexFormat >= formatMap.size() || formatMap[entry.Key.VertexFormat] < 0)
+				continue;
+			entry.Key.VertexFormat = formatMap[entry.Key.VertexFormat];
+			RecordedPipelines.insert(entry);
+		}
+	}
+	catch (...)
+	{
+	}
+}
+
+void VkRenderPassManager::SavePipelineKeys()
+{
+	if (!RecordedPipelinesChanged || !PipelineKeysLoaded)
+		return;
+	RecordedPipelinesChanged = false;
+
+	try
+	{
+		std::unique_ptr<FileWriter> fw(FileWriter::Open(KeysFilename.GetChars()));
+		if (!fw)
+			return;
+
+		uint32_t numFormats = (uint32_t)VertexFormats.size();
+		fw->Write("ZDPK", 4);
+		fw->Write(&PipelineKeysSignature, 8);
+		fw->Write(&numFormats, 4);
+		for (const auto &fmt : VertexFormats)
+		{
+			int32_t header[3] = { fmt.NumBindingPoints, (int32_t)fmt.Stride, (int32_t)fmt.Attrs.size() };
+			fw->Write(header, sizeof(header));
+			fw->Write(fmt.Attrs.data(), sizeof(FVertexBufferAttribute) * fmt.Attrs.size());
+		}
+		uint32_t numPipelines = (uint32_t)RecordedPipelines.size();
+		fw->Write(&numPipelines, 4);
+		for (const auto &entry : RecordedPipelines)
+			fw->Write(&entry, sizeof(entry));
+	}
+	catch (...)
+	{
+	}
+}
+
+void VkRenderPassManager::RecordPipeline(const VkRenderPassKey &passKey, const VkPipelineKey &key, double ms)
+{
+	LazyPipelines++;
+	LazyPipelinesMs += ms;
+	LazyPipelinesWorstMs = std::max(LazyPipelinesWorstMs, ms);
+
+	// A pipeline made while the shaders are still compiling uses a stand-in shader: don't keep it
+	if (!fb->GetShaderManager()->IsReady() || RecordedPipelines.size() >= MaxRecordedPipelines)
+		return;
+
+	RecordedPipeline entry;
+	entry.PassKey = passKey;
+	entry.Key = key;
+	if (RecordedPipelines.insert(entry).second)
+		RecordedPipelinesChanged = true;
+}
+
+// Called at the start of a frame. Creates the recorded pipelines after the
+// render pass setups were (re)made: at startup and after a resize or MSAA change.
+void VkRenderPassManager::PrewarmPipelines()
+{
+	if (!PrewarmPending || !fb->GetShaderManager()->IsReady())
+		return;
+	PrewarmPending = false;
+
+	if (!PipelineKeysLoaded)
+		LoadPipelineKeys();
+	else
+		SavePipelineKeys(); // keep the file current in case the game doesn't exit cleanly
+
+	if (!vk_pipeline_prewarm || RecordedPipelines.empty())
+		return;
+
+	auto start = std::chrono::steady_clock::now();
+	int sceneSamples = fb->GetBuffers()->GetSceneSamples();
+
+	struct Job
+	{
+		VkRenderPassSetup *setup;
+		VkPipelineKey key;
+		std::unique_ptr<GraphicsPipelineBuilder> builder;
+		std::unique_ptr<VulkanPipeline> pipeline;
+	};
+	std::vector<Job> jobs;
+	int skipped = 0;
+	for (const auto &entry : RecordedPipelines)
+	{
+		// Only the sample counts in use now: 1 for 2D and post-processing, or the scene's
+		if (entry.PassKey.Samples != 1 && entry.PassKey.Samples != sceneSamples)
+			continue;
+		auto setup = GetRenderPass(entry.PassKey);
+		if (setup->Pipelines.find(entry.Key) != setup->Pipelines.end())
+			continue;
+		auto builder = setup->PreparePipeline(entry.Key);
+		if (!builder)
+		{
+			skipped++;
+			continue;
+		}
+		jobs.push_back({ setup, entry.Key, std::move(builder), nullptr });
+	}
+
+	// Pipeline creation is thread safe (the pipeline cache synchronizes itself),
+	// and the driver compiles shaders as it goes, so spread the work out.
+	std::atomic<size_t> next(0);
+	auto worker = [&]()
+	{
+		for (size_t i = next++; i < jobs.size(); i = next++)
+		{
+			try
+			{
+				jobs[i].pipeline = jobs[i].builder->Create(fb->device.get());
+			}
+			catch (...)
+			{
+			}
+		}
+	};
+	int numThreads = (int)std::min<size_t>(std::max(1u, std::thread::hardware_concurrency() / 2), std::min<size_t>(jobs.size(), 8));
+	std::vector<std::thread> threads;
+	for (int i = 1; i < numThreads; i++)
+		threads.emplace_back(worker);
+	worker();
+	for (auto &thread : threads)
+		thread.join();
+
+	int created = 0;
+	for (auto &job : jobs)
+	{
+		if (job.pipeline)
+		{
+			job.setup->Pipelines[job.key] = std::move(job.pipeline);
+			created++;
+		}
+		else
+		{
+			skipped++;
+		}
+	}
+
+	double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+	PrewarmedPipelines += created;
+	PrewarmedPipelinesMs += ms;
+	Printf("Vulkan: pre-created %d of %d recorded pipelines in %.1f ms (%d threads%s)\n", created, (int)RecordedPipelines.size(), ms, numThreads,
+		skipped ? FStringf(", %d unusable", skipped).GetChars() : "");
+}
+
+void VkRenderPassManager::PrintPipelineStats()
+{
+	Printf("Vulkan pipelines: %d created at first use in %.1f ms (worst %.1f ms), %d pre-created in %.1f ms, %d recorded\n",
+		LazyPipelines, LazyPipelinesMs, LazyPipelinesWorstMs, PrewarmedPipelines, PrewarmedPipelinesMs, (int)RecordedPipelines.size());
+}
+
+CCMD(vk_pipelinestats)
+{
+	if (auto vk = dynamic_cast<VulkanRenderDevice *>(screen))
+		if (vk->GetRenderPassManager())
+			vk->GetRenderPassManager()->PrintPipelineStats();
 }
 
 VulkanPipelineLayout* VkRenderPassManager::GetPipelineLayout(int numLayers)
@@ -243,14 +498,29 @@ VulkanPipeline *VkRenderPassSetup::GetPipeline(const VkPipelineKey &key)
 {
 	auto &item = Pipelines[key];
 	if (!item)
-		item = CreatePipeline(key);
+	{
+		auto start = std::chrono::steady_clock::now();
+		auto builder = PreparePipeline(key);
+		if (!builder)
+			I_FatalError("No shader for pipeline (effect %d, special %d, alphatest %d)", (int)key.EffectState, (int)key.SpecialEffect, (int)key.AlphaTest);
+		item = builder->Create(fb->device.get());
+		double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+		if (ms >= 5.0)
+			Printf("Vulkan pipeline created in %.1f ms (effect %d, special %d, alphatest %d)\n", ms, (int)key.EffectState, (int)key.SpecialEffect, (int)key.AlphaTest);
+		fb->GetRenderPassManager()->RecordPipeline(PassKey, key, ms);
+	}
 	return item.get();
 }
 
-std::unique_ptr<VulkanPipeline> VkRenderPassSetup::CreatePipeline(const VkPipelineKey &key)
+std::unique_ptr<GraphicsPipelineBuilder> VkRenderPassSetup::PreparePipeline(const VkPipelineKey &key)
 {
-	GraphicsPipelineBuilder builder;
-	builder.Cache(fb->GetRenderPassManager()->GetCache());
+	auto manager = fb->GetRenderPassManager();
+
+	// Keys read back from a file get the same checks as the tables below need
+	if (key.DrawType < 0 || key.DrawType > 4 || key.DepthFunc < 0 || key.DepthFunc > 2 || key.StencilPassOp < 0 || key.StencilPassOp > 2 ||
+		key.VertexFormat < 0 || !manager->GetVertexFormat(key.VertexFormat) || key.NumTextureLayers < 0 || key.NumTextureLayers > 64 ||
+		key.SpecialEffect < EFF_NONE || key.SpecialEffect >= MAX_EFFECTS || key.EffectState < 0)
+		return nullptr;
 
 	VkShaderProgram *program;
 	if (key.SpecialEffect != EFF_NONE)
@@ -261,10 +531,17 @@ std::unique_ptr<VulkanPipeline> VkRenderPassSetup::CreatePipeline(const VkPipeli
 	{
 		program = fb->GetShaderManager()->Get(key.EffectState, key.AlphaTest, PassKey.DrawBuffers > 1 ? GBUFFER_PASS : NORMAL_PASS);
 	}
+	if (!program || !program->vert || !program->frag)
+		return nullptr;
+
+	auto pbuilder = std::make_unique<GraphicsPipelineBuilder>();
+	GraphicsPipelineBuilder &builder = *pbuilder;
+	builder.Cache(manager->GetCache());
+
 	builder.AddVertexShader(program->vert.get());
 	builder.AddFragmentShader(program->frag.get());
 
-	const VkVertexFormat &vfmt = *fb->GetRenderPassManager()->GetVertexFormat(key.VertexFormat);
+	const VkVertexFormat &vfmt = *manager->GetVertexFormat(key.VertexFormat);
 
 	for (int i = 0; i < vfmt.NumBindingPoints; i++)
 		builder.AddVertexBufferBinding(i, vfmt.Stride);
@@ -337,11 +614,11 @@ std::unique_ptr<VulkanPipeline> VkRenderPassSetup::CreatePipeline(const VkPipeli
 
 	builder.RasterizationSamples((VkSampleCountFlagBits)PassKey.Samples);
 
-	builder.Layout(fb->GetRenderPassManager()->GetPipelineLayout(key.NumTextureLayers));
+	builder.Layout(manager->GetPipelineLayout(key.NumTextureLayers));
 	builder.RenderPass(GetRenderPass(0));
 	builder.DebugName("VkRenderPassSetup.Pipeline");
 
-	return builder.Create(fb->device.get());
+	return pbuilder;
 }
 
 /////////////////////////////////////////////////////////////////////////////

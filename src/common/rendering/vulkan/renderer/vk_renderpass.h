@@ -8,6 +8,7 @@
 #include "hw_renderstate.h"
 #include <string.h>
 #include <map>
+#include <set>
 
 class VulkanRenderDevice;
 class VkPPShader;
@@ -60,13 +61,16 @@ public:
 	VulkanRenderPass *GetRenderPass(int clearTargets);
 	VulkanPipeline *GetPipeline(const VkPipelineKey &key);
 
+	// Sets up the builder for a pipeline. Returns null for a key that can't be
+	// made (e.g. a recorded key whose shader no longer exists).
+	std::unique_ptr<GraphicsPipelineBuilder> PreparePipeline(const VkPipelineKey &key);
+
 	VkRenderPassKey PassKey;
 	std::unique_ptr<VulkanRenderPass> RenderPasses[8];
 	std::map<VkPipelineKey, std::unique_ptr<VulkanPipeline>> Pipelines;
 
 private:
 	std::unique_ptr<VulkanRenderPass> CreateRenderPass(int clearTargets);
-	std::unique_ptr<VulkanPipeline> CreatePipeline(const VkPipelineKey &key);
 
 	VulkanRenderDevice* fb = nullptr;
 };
@@ -139,6 +143,39 @@ public:
 	VkPPRenderPassSetup* GetPPRenderPass(const VkPPRenderPassKey& key);
 
 	VulkanPipelineCache* GetCache() { return PipelineCache.get(); }
+
+	// Pipeline pre-creation: every pipeline created is recorded in a list kept
+	// next to the pipeline cache, and the recorded ones are created up front
+	// after the render pass setups are (re)made, instead of at first use.
+	void RecordPipeline(const VkRenderPassKey &passKey, const VkPipelineKey &key, double ms);
+	void PrewarmPipelines();
+	void PrintPipelineStats();
+
+private:
+	struct RecordedPipeline
+	{
+		VkRenderPassKey PassKey;
+		VkPipelineKey Key;
+		bool operator<(const RecordedPipeline &other) const { return memcmp(this, &other, sizeof(RecordedPipeline)) < 0; }
+	};
+
+	enum { MaxRecordedPipelines = 4096 };
+
+	uint64_t GetPipelineKeysSignature();
+	void LoadPipelineKeys();
+	void SavePipelineKeys();
+
+	std::set<RecordedPipeline> RecordedPipelines;
+	bool RecordedPipelinesChanged = false;
+	bool PipelineKeysLoaded = false;
+	bool PrewarmPending = true;
+	uint64_t PipelineKeysSignature = 0;
+	FString KeysFilename;
+
+	int LazyPipelines = 0;
+	double LazyPipelinesMs = 0.0, LazyPipelinesWorstMs = 0.0;
+	int PrewarmedPipelines = 0;
+	double PrewarmedPipelinesMs = 0.0;
 
 private:
 	VulkanRenderDevice* fb = nullptr;

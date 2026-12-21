@@ -75,6 +75,7 @@ public:
 	VkShaderProgram *GetEffect(int effect, EPassType passType);
 	VkShaderProgram *Get(unsigned int eff, bool alphateston, EPassType passType);
 	bool CompileNextShader();
+	bool IsReady() const { return compileIndex == -1; }
 
 	VkPPShader* GetVkShader(PPShader* shader);
 
