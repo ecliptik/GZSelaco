@@ -25,6 +25,8 @@
 #include "d_gui.h"
 #include "c_bind.h"
 #include "version.h"
+#include "menu.h"
+#include "gamestate.h"
 
 extern bool GUICapture;
 
@@ -250,6 +252,14 @@ void DrawableSize(int &w, int &h)
 
 float StickRadius(int h) { return h * 0.13f; }
 
+// BACK only where there's something to go back from: a submenu, or a menu or
+// screen (the codex, the pause menu) opened during play. Not on the title
+// menu, where Escape would only close it, and not over the intro video.
+static bool BackAvailable()
+{
+	return CurrentMenu != nullptr && (CurrentMenu->mParentMenu != nullptr || gamestate == GS_LEVEL);
+}
+
 int HitButton(float px, float py, int w, int h, bool inMenu = false)
 {
 	Layout(w, h);
@@ -386,7 +396,7 @@ void I_TouchEvent(const SDL_Event &sev)
 		f->downTime = SDL_GetTicks();
 		f->travel = 0;
 
-		if (GUICapture && touch_controls && HitButton(px, py, w, h, true) >= 0)
+		if (GUICapture && touch_controls && BackAvailable() && HitButton(px, py, w, h, true) >= 0)
 		{
 			// BACK: Escape, as a keyboard sends it to menus.
 			f->role = Role::None;
@@ -589,6 +599,7 @@ void I_DrawTouchControls()
 	{
 		const auto &b = Buttons[i];
 		if (b.menuOnly != inMenu) continue;
+		if (b.menuOnly && !BackAvailable()) continue;
 		float r = b.radius * dh * ky, cx = ButtonX[i] * kx, cy = ButtonY[i] * ky;
 		FillCircle(cx, cy, r, ButtonHeld[i] ? PalEntry(255, 200, 210, 230) : PalEntry(255, 15, 18, 28), ButtonHeld[i] ? alpha * 1.6f : alpha);
 		FFont *font = NewSmallFont;
