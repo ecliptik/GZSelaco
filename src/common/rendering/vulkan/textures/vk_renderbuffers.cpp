@@ -68,7 +68,11 @@ void VkRenderBuffers::BeginFrame(int width, int height, int sceneWidth, int scen
 	if (width != mWidth || height != mHeight || mSamples != samples)
 	{
 		fb->GetCommands()->WaitForCommands(false);
-		fb->GetRenderPassManager()->RenderBuffersReset();
+		// The render passes and pipelines depend on the formats and the sample
+		// count, not the size: keep them through a resize, such as each step of
+		// dynamic resolution, rather than create them all again.
+		if (mWidth == 0 || mSamples != samples)
+			fb->GetRenderPassManager()->RenderBuffersReset();
 	}
 
 	if (width != mWidth || height != mHeight)
