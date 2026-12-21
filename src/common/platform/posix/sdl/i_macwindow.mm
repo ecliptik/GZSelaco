@@ -39,5 +39,20 @@ void I_MacStyleWindow(SDL_Window *window)
 	SEL sel = @selector(window:willUseFullScreenPresentationOptions:);
 	if (delegate != nil)
 		class_replaceMethod([delegate class], sel, (IMP)FullscreenOptions, "Q@:@Q");
+
+	// A window created fullscreen is shown as a normal window, then animates
+	// into its fullscreen space for about half a second; until the animation
+	// ends macOS shows its title bar (caption and all) over the black screen.
+	// Keep it transparent until it has arrived, with a fallback in case it
+	// never does.
+	if (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN)
+	{
+		nswindow.alphaValue = 0.0;
+		__block id observer = [[NSNotificationCenter defaultCenter] addObserverForName:NSWindowDidEnterFullScreenNotification object:nswindow queue:nil usingBlock:^(NSNotification *) {
+			nswindow.alphaValue = 1.0;
+			[[NSNotificationCenter defaultCenter] removeObserver:observer];
+		}];
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ nswindow.alphaValue = 1.0; });
+	}
 }
 #endif
